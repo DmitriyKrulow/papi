@@ -148,7 +148,7 @@ function SchedulePage() {
     setResetting(true);
     try {
       const token = localStorage.getItem("token");
-      const r = await fetch("/api/inventory-schedule/", {
+      const r = await fetch("/api/inventory-schedule", {
         method: "DELETE",
         headers: { "Authorization": "Bearer " + token },
       });
