@@ -25,7 +25,7 @@ COPY . .
 RUN npm run build
 
 # ---- Serve stage ----
-FROM nginx:1.27-alpine AS serve
+FROM nginx:1.30.7-alpine AS serve
 
 # Configure Alpine mirror for regions with restricted access
 RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories 2>/dev/null || true
