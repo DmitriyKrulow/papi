@@ -6,6 +6,7 @@ import { ThemeProvider } from './hooks/useTheme';
 import { useAuth } from './hooks/useAuth';
 import Sidebar from './components/navigation/Sidebar';
 import TopBar from './components/common/TopBar';
+import AccessDenied from './components/common/AccessDenied';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
 import Assets from './pages/Assets';
@@ -93,20 +94,31 @@ class ErrorBoundary extends React.Component<
 
 // Компонент для защиты маршрутов (требуется авторизация)
 const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { loading, token, isAuthenticated } = useAuth();
+  const { loading, token, isAuthenticated, user } = useAuth();
 
   // Если всё ещё загружается — показываем спиннер
   if (loading) {
     return <div className="flex justify-center items-center py-12"><div className="text-gray-500">⏳ Загрузка...</div></div>;
   }
   
-  // Если авторизован — показываем контент
-  if (isAuthenticated) {
-    return <>{children}</>;
+  // Если не авторизован — редиректим на логин
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  // Неактивированный (новый) пользователь: разделы закрыты до одобрения администратором.
+  // Меню-ссылки при этом остаются видимыми.
+  if (user && user.is_active === false) {
+    return (
+      <AccessDenied
+        title="Доступ запрещён"
+        message="Аккаунт ещё не активирован администратором. Доступ к разделам будет открыт после активации."
+      />
+    );
   }
   
-  // Иначе редиректим на логин
-  return <Navigate to="/login" replace />;
+  // Если авторизован и активирован — показываем контент
+  return <>{children}</>;
 };
 
 // Компонент для защиты админ-маршрутов (требуется роль admin)

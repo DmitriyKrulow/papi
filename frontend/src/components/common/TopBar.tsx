@@ -23,6 +23,10 @@ const TopBar = () => {
   const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Поиск доступен только авторизованным активированным пользователям.
+  // Неавторизованные и неактивные (новые, до одобрения админом) — поиск скрыт.
+  const canSearch = isAuthenticated && user?.is_active !== false;
+
   // Состояния для поиска
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -178,7 +182,8 @@ const TopBar = () => {
           <span className="hidden sm:block font-bold text-brand-600 dark:text-accent-400 text-sm">PAPI</span>
         </Link>
 
-        {/* Center: Search (desktop) */}
+        {/* Center: Search (desktop) — только для авторизованных активированных пользователей */}
+        {canSearch && (
         <div className="hidden md:flex flex-1 max-w-md mx-4 relative" ref={searchDropdownRef}>
           <div className="relative w-full">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -246,6 +251,7 @@ const TopBar = () => {
             </div>
           )}
         </div>
+        )}
 
         {/* Right: Actions */}
         <div className="flex items-center gap-1">
@@ -300,7 +306,8 @@ const TopBar = () => {
       {/* Mobile menu */}
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-gray-100 dark:border-graphite-800 bg-white dark:bg-graphite-900 py-2 px-3 space-y-4 max-h-[80vh] overflow-y-auto">
-          {/* Search (mobile) */}
+          {/* Search (mobile) — только для авторизованных активированных пользователей */}
+          {canSearch && (
           <div className="md:hidden">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -314,6 +321,7 @@ const TopBar = () => {
               />
             </div>
           </div>
+          )}
           
           {/* User info */}
           {isAuthenticated && user && (
