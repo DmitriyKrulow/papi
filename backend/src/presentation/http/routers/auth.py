@@ -47,9 +47,9 @@ def _create_access_token(data: dict, expires_delta: Optional[timedelta] = None) 
 @router.post("/register")
 def register(user: RegisterRequest, db: Session = Depends(get_db)):
     if db.query(User).filter(User.username == user.username).first():
-        raise HTTPException(status_code=400, detail="Username already registered")
+        raise HTTPException(status_code=400, detail="Пользователь с таким именем уже зарегистрирован")
     if db.query(User).filter(User.email == user.email).first():
-        raise HTTPException(status_code=400, detail="Email already registered")
+        raise HTTPException(status_code=400, detail="Пользователь с такой электронной почтой уже зарегистрирован")
     password_hash = PasswordHash.from_plain_password(user.password)
     new_user = User(
         username=user.username,

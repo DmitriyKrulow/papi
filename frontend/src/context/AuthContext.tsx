@@ -76,7 +76,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return meResponse.data;
     } catch (err) {
       const axiosError = err as AxiosError;
-      setError(axiosError.message || 'Registration failed');
+      // Извлекаем понятное сообщение об ошибке от сервера (detail), а не служебное message axios
+      const errorData = axiosError.response?.data;
+      let errorMsg: string;
+      if (errorData && typeof errorData === 'object' && 'detail' in errorData && typeof (errorData as any).detail === 'string') {
+        errorMsg = (errorData as any).detail || 'Ошибка регистрации';
+      } else {
+        errorMsg = axiosError.message || 'Ошибка регистрации';
+      }
+      setError(errorMsg);
       throw err;
     } finally {
       setLoading(false);
