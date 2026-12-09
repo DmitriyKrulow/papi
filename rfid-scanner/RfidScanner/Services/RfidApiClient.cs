@@ -241,11 +241,16 @@ public class RfidApiClient
     /// <summary>
     /// Подтвердить актив как найденный
     /// </summary>
-    public async Task<Dictionary<string, object>> ConfirmAssetAsync(int inventoryId, int assetId)
+    public async Task<Dictionary<string, object>> ConfirmAssetAsync(int inventoryId, int assetId, int? newRoomId = null, string? newResponsiblePerson = null)
     {
         try
         {
             var url = $"/api/inventory-checks/{inventoryId}/confirm/{assetId}?found=true";
+            if (newRoomId.HasValue)
+                url += $"&new_room_id={newRoomId.Value}";
+            if (!string.IsNullOrEmpty(newResponsiblePerson))
+                url += $"&new_responsible_person={Uri.EscapeDataString(newResponsiblePerson)}";
+            
             System.Diagnostics.Debug.WriteLine($"[API] POST {url}");
             var response = await SendAsync(HttpMethod.Post, url);
             var json = await response.Content.ReadAsStringAsync();
@@ -589,6 +594,41 @@ public class RfidApiClient
         catch
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Получить список комнат и сотрудников для изменения при инвентаризации
+    /// </summary>
+    public async Task<Dictionary<string, object>> GetChangeOptionsAsync(int inventoryId)
+    {
+        try
+        {
+            var url = $"/api/inventory-checks/{inventoryId}/change-options";
+            System.Diagnostics.Debug.WriteLine($"[API] GET {url}");
+            var response = await SendAsync(HttpMethod.Get, url);
+            var json = await response.Content.ReadAsStringAsync();
+            System.Diagnostics.Debug.WriteLine($"[API] GetChangeOptions response: {(int)response.StatusCode} {json}");
+
+            if (!response.IsSuccessStatusCode)
+            {
+                string detail = json;
+                try
+                {
+                    var errObj = Newtonsoft.Json.Linq.JObject.Parse(json);
+                    detail = errObj["detail"]?.ToString() ?? json;
+                }
+                catch { }
+                System.Diagnostics.Debug.WriteLine($"[API] GetChangeOptions ERROR: {(int)response.StatusCode} {detail}");
+                return new Dictionary<string, object> { { "success", false }, { "message", $"HTTP {(int)response.StatusCode}: {detail}" } };
+            }
+
+            return JsonConvert.DeserializeObject<Dictionary<string, object>>(json) ?? new();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[API] GetChangeOptionsAsync ERROR: {ex.Message}");
+            return new Dictionary<string, object> { { "success", false }, { "message", $"Ошибка соединения: {ex.Message}" } };
         }
     }
 }

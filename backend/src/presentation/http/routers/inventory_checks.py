@@ -114,6 +114,12 @@ def _get_assets_for_check(db: Session, check_type: str, scope_id: Optional[int] 
         else:
             # Если нет локаций — возвращаем пустой список
             query = query.filter(Asset.id == -1)  # Невозможное условие
+    elif check_type == "targeted":
+        # Точечная проверка одного актива (из AI-рекомендаций)
+        if scope_id:
+            query = query.filter(Asset.id == scope_id)
+        else:
+            query = query.filter(Asset.id == -1)
     # "full" — все активы
 
     return query.order_by(Asset.inventory_number).all()
@@ -545,10 +551,12 @@ async def confirm_asset(
     found: Optional[bool] = Query(None, description="Актив найден? (true/false)"),
     skip: bool = Query(False, description="Пропустить актив"),
     comment: Optional[str] = Query(None, description="Комментарий"),
+    new_room_id: Optional[int] = Query(None, description="Новый ID помещения"),
+    new_responsible_person: Optional[str] = Query(None, description="Новый ответственный сотрудник"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Подтвердить/отметить отсутствие или пропустить актив"""
+    """Подтвердить/отметить отсутствие или пропустить актив. При found=true можно изменить помещение и ответственного."""
     inv_check = db.query(InventoryCheck).filter(InventoryCheck.id == check_id).first()
     if not inv_check:
         raise HTTPException(status_code=404, detail="Инвентаризация не найдена")
@@ -612,6 +620,36 @@ async def confirm_asset(
         asset.last_inventory_by_id = current_user.id
         asset.last_inventory_confirmed = found
         asset.last_inventory_source = 'manual'
+
+        # Обновляем помещение и ответственного (только при found=true)
+        changes_made = []
+        if found and new_room_id is not None:
+            room = db.query(Room).filter(Room.id == new_room_id, Room.is_active == True).first()
+            if room:
+                old_room = asset.location_address
+                asset.location_address = room.name
+                asset.room_id = room.id
+                changes_made.append(f"помещение: {old_room} → {room.name}")
+            else:
+                raise HTTPException(status_code=400, detail=f"Помещение с ID {new_room_id} не найдено")
+
+        if found and new_responsible_person:
+            old_responsible = asset.responsible_person
+            asset.responsible_person = new_responsible_person.strip()
+            changes_made.append(f"ответственный: {old_responsible} → {new_responsible_person.strip()}")
+
+        db.commit()
+
+        return JSONResponse(content={
+            "success": True,
+            "message": f"Актив {asset_status}",
+            "asset_id": asset_id,
+            "result": item.result,
+            "found_count": inv_check.found,
+            "missing_count": inv_check.missing,
+            "remaining": inv_check.total_checked - inv_check.found - inv_check.missing,
+            "changes": changes_made if changes_made else None,
+        })
 
     db.commit()
 
@@ -1023,10 +1061,12 @@ async def scan_qr_for_inventory(
     check_id: int,
     inventory_number: str = Query(..., description="Инвентарный номер актива"),
     found: bool = Query(True, description="Актив найден?"),
+    new_room_id: Optional[int] = Query(None, description="Новый ID помещения"),
+    new_responsible_person: Optional[str] = Query(None, description="Новый ответственный сотрудник"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Сканирование QR-кода для быстрой отметки актива"""
+    """Сканирование QR-кода для быстрой отметки актива. При found=True можно изменить помещение и ответственного."""
     inv_check = db.query(InventoryCheck).filter(
         InventoryCheck.id == check_id,
         InventoryCheck.status == "in_progress"
@@ -1076,7 +1116,24 @@ async def scan_qr_for_inventory(
     asset.last_inventory_by_id = current_user.id
     asset.last_inventory_confirmed = found
     asset.last_inventory_source = 'manual'
-    
+
+    # Обновляем помещение и ответственного (только при found=True)
+    changes_made = []
+    if found and new_room_id is not None:
+        room = db.query(Room).filter(Room.id == new_room_id, Room.is_active == True).first()
+        if room:
+            old_room = asset.location_address
+            asset.location_address = room.name
+            asset.room_id = room.id
+            changes_made.append(f"помещение: {old_room} → {room.name}")
+        else:
+            raise HTTPException(status_code=400, detail=f"Помещение с ID {new_room_id} не найдено")
+
+    if found and new_responsible_person:
+        old_responsible = asset.responsible_person
+        asset.responsible_person = new_responsible_person.strip()
+        changes_made.append(f"ответственный: {old_responsible} → {new_responsible_person.strip()}")
+
     db.commit()
     
     return JSONResponse(content={
@@ -1088,4 +1145,54 @@ async def scan_qr_for_inventory(
         "found_count": inv_check.found,
         "missing_count": inv_check.missing,
         "remaining": inv_check.total_checked - inv_check.found - inv_check.missing,
+        "changes": changes_made if changes_made else None,
+    })
+
+
+# ======================================================================
+# Справочники для изменения помещения и ответственного
+# ======================================================================
+
+@router.get("/{check_id}/change-options")
+async def get_change_options(
+    check_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Получить список комнат и сотрудников для изменения при инвентаризации"""
+    inv_check = db.query(InventoryCheck).filter(InventoryCheck.id == check_id).first()
+    if not inv_check:
+        raise HTTPException(status_code=404, detail="Инвентаризация не найдена")
+
+    if inv_check.status != "in_progress":
+        raise HTTPException(status_code=400, detail="Инвентаризация не в процессе")
+
+    # Получаем все активные помещения
+    rooms = db.query(Room).filter(Room.is_active == True).order_by(Room.name).all()
+    rooms_list = [
+        {
+            "id": r.id,
+            "name": r.name,
+            "building": r.building,
+            "floor": r.floor,
+            "department_id": r.department_id,
+        }
+        for r in rooms
+    ]
+
+    # Получаем всех активных сотрудников
+    employees = db.query(Employee).filter(Employee.is_active == True).order_by(Employee.last_name).all()
+    employees_list = [
+        {
+            "id": e.id,
+            "full_name": f"{e.last_name} {e.first_name} {e.middle_name or ''}".strip(),
+            "position": e.position,
+            "department_id": e.department_id,
+        }
+        for e in employees
+    ]
+
+    return JSONResponse(content={
+        "rooms": rooms_list,
+        "employees": employees_list,
     })

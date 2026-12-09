@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useRepairs } from '../hooks/useRepairs';
 import { useAuth } from '../hooks/useAuth';
@@ -10,6 +10,7 @@ const RepairCreate: React.FC = () => {
   const { createRepair, loading } = useRepairs();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [selectedAssetId, setSelectedAssetId] = useState<number | ''>('');
   const [formTemplateData, setFormTemplateData] = useState<{ title: string; description: string } | null>(null);
   const [allAssets, setAllAssets] = useState<Asset[]>([]);
@@ -18,6 +19,14 @@ const RepairCreate: React.FC = () => {
   const [assetStatusFilter, setAssetStatusFilter] = useState('');
   const [assetDropdownOpen, setAssetDropdownOpen] = useState(false);
   const assetDropdownRef = React.useRef<HTMLDivElement>(null);
+
+  // Предвыбор актива из ?asset_id= (переход из AI-рекомендаций)
+  useEffect(() => {
+    const assetId = searchParams.get('asset_id');
+    if (assetId) {
+      setSelectedAssetId(Number(assetId));
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     const fetchAllAssets = async () => {

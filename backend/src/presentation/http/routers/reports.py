@@ -8,11 +8,15 @@ from typing import Optional, Any
 import os
 import json
 import math
+import logging
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 
 from src.infrastructure.db.init_db import get_db
+from src.presentation.http.dependencies.auth import get_current_user
+
+logger = logging.getLogger(__name__)
 
 REPORTS_DIR = "uploads/reports"
 os.makedirs(REPORTS_DIR, exist_ok=True)
@@ -544,6 +548,7 @@ async def get_inventory_report(db: Session = Depends(get_db)):
                 "department_count": len([a for a in assets if a.department_code]),
                 "avg_value_per_asset": round(total_current / total_count, 2) if total_count > 0 else 0,
             },
+            "rooms_count": len(rooms),
             "type_breakdown": sorted(type_breakdown.values(), key=lambda x: x["count"], reverse=True),
             "status_breakdown": sorted(status_breakdown.values(), key=lambda x: x["count"], reverse=True),
             "department_breakdown": sorted(dept_breakdown.values(), key=lambda x: x["count"], reverse=True)[:20],
@@ -799,6 +804,172 @@ async def export_import_report(
         return FileResponse(path=filepath, filename=filename, media_type="application/octet-stream")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ошибка: {str(e)}")
+
+
+# ======================================================================
+# AI-РЕКОМЕНДАЦИИ (ML-модели)
+# ======================================================================
+
+@router.get("/ai-recommendations")
+async def get_ai_recommendations(db: Session = Depends(get_db)):
+    """
+    AI-рекомендации по активам на основе ML-моделей.
+    Генерирует объяснимые действия:
+    - «вероятность критического износа 82%, рекомендован выездной осмотр»
+    - «объект не используется 14 месяцев, candidate на утилизацию»
+    """
+    try:
+        import traceback
+        from src.core.ml import RecommendationEngine, ModelManager
+
+        # Инициализируем ModelManager
+        model_manager = ModelManager(db)
+
+        # Пытаемся загрузить обученную модель
+        loaded = model_manager.load_model()
+        logger.info(f"AI recommendations: loaded={loaded}, wear_model={type(model_manager.wear_model).__name__}, disposal_model={type(model_manager.disposal_model).__name__}")
+
+        # Если модель не загружена, пробуем обучить (если достаточно данных)
+        if not loaded:
+            train_result = model_manager.train()
+            logger.info(f"AI recommendations: train_result={train_result}")
+            if train_result.get("status") == "skipped":
+                # Недостаточно данных — используем rule-based
+                pass
+
+        # Генерируем рекомендации
+        engine = RecommendationEngine(db, model_manager)
+        result = engine.generate()
+
+        return JSONResponse(content=result.to_dict())
+
+    except Exception as e:
+        logger.error(f"AI recommendations error: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Ошибка генерации рекомендаций: {str(e)}")
+
+
+@router.post("/ai-recommendations/train")
+async def train_ai_models(db: Session = Depends(get_db)):
+    """
+    Принудительное переобучение ML-моделей.
+    Должно вызываться периодически (например, раз в месяц) или после значительных изменений данных.
+    """
+    try:
+        from src.core.ml import ModelManager
+
+        model_manager = ModelManager(db)
+        result = model_manager.train()
+        return JSONResponse(content=result)
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка обучения модели: {str(e)}")
+
+
+@router.post("/recommendations/action")
+async def execute_recommendation_action(
+    action: str = Query(..., description="Действие: initiate_inventory, create_repair, start_disposal, mark_reviewed"),
+    asset_id: int = Query(..., description="ID актива"),
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """
+    Выполняет действие по рекомендации.
+    Поддерживаемые действия:
+    - initiate_inventory: создаёт черновик инвентаризации для актива
+    - create_repair: возвращает данные актива для создания заявки на ремонт
+    - start_disposal: возвращает данные актива для начала процедуры утилизации
+    - mark_reviewed: помечает актив как проверенный
+    """
+    try:
+        from src.infrastructure.db.models.inventory_check import InventoryCheck
+        from src.infrastructure.db.models.inventory_check_item import InventoryCheckItem
+        from src.infrastructure.db.models.asset import Asset
+        from datetime import date, timedelta
+
+        asset = db.query(Asset).filter(Asset.id == asset_id).first()
+        if not asset:
+            raise HTTPException(status_code=404, detail="Актив не найден")
+
+        if action == "initiate_inventory":
+            inv_check = InventoryCheck(
+                name=f"Инвентаризация: {asset.inventory_number} — {asset.name}",
+                check_date=date.today(),
+                check_type="targeted",
+                scope_id=asset_id,
+                scope_name=f"{asset.inventory_number} — {asset.name}",
+                status="draft",
+                responsible_id=current_user.id,
+                created_by=current_user.id,
+                created_at=datetime.now(),
+            )
+            db.add(inv_check)
+            db.commit()
+            db.refresh(inv_check)
+
+            item = InventoryCheckItem(
+                inventory_check_id=inv_check.id,
+                asset_id=asset_id,
+                result="pending",
+            )
+            db.add(item)
+            db.commit()
+
+            return JSONResponse(content={
+                "status": "ok",
+                "message": f"Создана инвентаризация #{inv_check.id}",
+                "inventory_check_id": inv_check.id,
+                "redirect": f"/inventory?check_id={inv_check.id}",
+            })
+
+        elif action == "create_repair":
+            return JSONResponse(content={
+                "status": "ok",
+                "message": "Открыть форму создания заявки на ремонт",
+                "action": "create_repair",
+                "asset": {
+                    "id": asset.id,
+                    "inventory_number": safe_str(asset.inventory_number),
+                    "name": safe_str(asset.name),
+                    "asset_type": safe_str(getattr(asset, 'asset_type', '')),
+                    "location": safe_str(getattr(asset, 'location_address', '')),
+                },
+                "redirect": f"/repairs/create?asset_id={asset_id}",
+            })
+
+        elif action == "start_disposal":
+            return JSONResponse(content={
+                "status": "ok",
+                "message": "Открыть форму списания актива",
+                "action": "start_disposal",
+                "asset": {
+                    "id": asset.id,
+                    "inventory_number": safe_str(asset.inventory_number),
+                    "name": safe_str(asset.name),
+                    "current_value": safe_decimal_to_float(getattr(asset, 'current_value', None)),
+                    "asset_type": safe_str(getattr(asset, 'asset_type', '')),
+                },
+                "redirect": f"/disposal?asset_id={asset_id}",
+            })
+
+        elif action == "mark_reviewed":
+            asset.last_inventory_confirmed = True
+            asset.last_inventory_date = datetime.now()
+            asset.last_inventory_by_id = current_user.id
+            db.commit()
+
+            return JSONResponse(content={
+                "status": "ok",
+                "message": "Актив отмечен как проверенный",
+                "asset_id": asset_id,
+            })
+
+        else:
+            raise HTTPException(status_code=400, detail=f"Неизвестное действие: {action}")
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка выполнения действия: {str(e)}")
 
 
 @router.get("/health")

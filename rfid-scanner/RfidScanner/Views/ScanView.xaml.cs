@@ -222,6 +222,43 @@ public partial class ScanView : UserControl
         }
     }
 
+    private void ChangeAssetButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel == null) return;
+        
+        var button = sender as Button;
+        if (button?.DataContext is AssetDisplayItem item)
+        {
+            // Открываем диалог для выбора помещения и ответственного
+            var dialog = new ChangeAssetDialog(
+                item.AssetName,
+                item.InventoryNumber,
+                item.Location,
+                item.Asset.Responsible ?? "Не указан",
+                _viewModel.AvailableRooms,
+                _viewModel.AvailableEmployees
+            );
+
+            if (dialog.ShowDialog() == true)
+            {
+                // Устанавливаем выбранные значения в ViewModel
+                _viewModel.SelectedRoomName = dialog.SelectedRoom;
+                _viewModel.SelectedResponsibleName = dialog.SelectedResponsible;
+                _viewModel.PendingChangeAsset = item;
+
+                // Подтверждаем с изменениями
+                _ = Task.Run(async () =>
+                {
+                    var command = _viewModel.ConfirmAssetWithChangeCommand as CommunityToolkit.Mvvm.Input.IAsyncRelayCommand;
+                    if (command != null)
+                    {
+                        await command.ExecuteAsync(null);
+                    }
+                });
+            }
+        }
+    }
+
     public event Action? Finished;
     public event Action? Reset;
     public event Action? Exit;

@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import {
-  ArrowLeft, CheckCircle2, XCircle, Loader2, Camera, ArrowRight
+  ArrowLeft, CheckCircle2, XCircle, Loader2, Camera, ArrowRight, Wrench
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -36,6 +36,11 @@ interface InventoryCheck {
   total_checked: number;
 }
 
+interface ChangeOptions {
+  rooms: Array<{ id: number; name: string; building?: string; floor?: string }>;
+  employees: Array<{ id: number; full_name: string; position?: string }>;
+}
+
 const InventoryAssetMobile: React.FC = () => {
   const navigate = useNavigate();
   const { getToken, user } = useAuth();
@@ -52,6 +57,13 @@ const InventoryAssetMobile: React.FC = () => {
   const [newPhoto, setNewPhoto] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Состояние для смены помещения/ответственного
+  const [showChangeModal, setShowChangeModal] = useState(false);
+  const [changeRoomId, setChangeRoomId] = useState<number | null>(null);
+  const [changeResponsible, setChangeResponsible] = useState('');
+  const [changeOptions, setChangeOptions] = useState<ChangeOptions>({ rooms: [], employees: [] });
+  const [loadingChangeOptions, setLoadingChangeOptions] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -220,6 +232,100 @@ const InventoryAssetMobile: React.FC = () => {
       toast.error('Ошибка соединения');
     } finally {
       setConfirming(null);
+    }
+  };
+
+  // Загрузка опций для смены
+  const loadChangeOptions = async () => {
+    if (!checkId) return;
+    setLoadingChangeOptions(true);
+    try {
+      const token = await getToken();
+      const res = await fetch(`/api/inventory-checks/${checkId}/change-options`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setChangeOptions(data);
+      }
+    } catch (err) {
+      console.error('loadChangeOptions error:', err);
+    } finally {
+      setLoadingChangeOptions(false);
+    }
+  };
+
+  // Открыть модальное окно смены
+  const openChangeModal = () => {
+    setChangeRoomId(null);
+    setChangeResponsible('');
+    setShowChangeModal(true);
+    loadChangeOptions();
+  };
+
+  // Подтверждение с изменением
+  const handleConfirmWithChange = async (found: boolean) => {
+    if (!asset || !checkId || !assetId) return;
+    
+    try {
+      setConfirming('found');
+      const token = await getToken();
+      
+      if (!token) {
+        toast.error('Необходима авторизация');
+        return;
+      }
+      
+      const params = new URLSearchParams({
+        found: String(found),
+      });
+      if (changeRoomId) params.append('new_room_id', String(changeRoomId));
+      if (changeResponsible.trim()) params.append('new_responsible_person', changeResponsible.trim());
+
+      const res = await fetch(
+        `/api/inventory-checks/${checkId}/confirm/${assetId}?${params.toString()}`,
+        {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+
+      if (res.ok) {
+        const data = await res.json();
+        setConfirmResult(found ? 'found' : 'missing');
+        let message = data.message;
+        if (data.changes && data.changes.length > 0) {
+          message += '. ' + data.changes.join('; ');
+        }
+        toast.success(message);
+        
+        // Обновляем данные актива
+        const updatedAssetRes = await fetch(`/api/assets/${assetId}`, {
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+        if (updatedAssetRes.ok) {
+          setAsset(await updatedAssetRes.json());
+        }
+        
+        setShowChangeModal(false);
+        
+        // Переходим к следующему активу через 1 секунду
+        setTimeout(() => {
+          navigate('/inventory-mobile');
+        }, 1000);
+      } else {
+        const err = await res.json();
+        toast.error(err.detail || 'Ошибка подтверждения');
+      }
+    } catch (err) {
+      console.error('ConfirmWithChange error:', err);
+      toast.error('Ошибка соединения');
+    } finally {
+      setConfirming(null);
+      setTimeout(() => setConfirmResult(null), 2000);
     }
   };
 
@@ -505,6 +611,16 @@ const InventoryAssetMobile: React.FC = () => {
             </h2>
             
             <div className="space-y-3">
+              {/* Кнопка изменения */}
+              <button
+                onClick={openChangeModal}
+                disabled={confirming !== null}
+                className="w-full px-4 py-3 bg-blue-600 dark:bg-blue-700 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition disabled:opacity-50 font-medium flex items-center justify-center gap-2"
+              >
+                <Wrench className="w-5 h-5" />
+                Изменить помещение и ответственного
+              </button>
+              
               <div className="grid grid-cols-2 gap-3">
                 <button
                   onClick={() => handleConfirm(true)}
@@ -546,6 +662,136 @@ const InventoryAssetMobile: React.FC = () => {
                 )}
                 Пропустить
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* Change Modal */}
+        {showChangeModal && (
+          <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50" onClick={() => setShowChangeModal(false)}>
+            <div
+              className="bg-white dark:bg-gray-800 rounded-t-xl sm:rounded-xl shadow-xl w-full sm:max-w-md max-h-[85vh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="p-4">
+                <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-1 flex items-center gap-2">
+                  <Wrench className="w-5 h-5 text-blue-600" />
+                  Изменить данные
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+                  {asset?.inventory_number} — {asset?.name}
+                </p>
+
+                {/* Текущие данные */}
+                <div className="mb-4 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-gray-500 dark:text-gray-400">Помещение:</span>
+                    <span className="text-gray-800 dark:text-gray-200">{asset?.location_address || '—'}</span>
+                  </div>
+                  <div className="flex justify-between text-xs">
+                    <span className="text-gray-500 dark:text-gray-400">Ответственный:</span>
+                    <span className="text-gray-800 dark:text-gray-200">{asset?.responsible_person || '—'}</span>
+                  </div>
+                </div>
+
+                {/* Новое помещение */}
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Новое помещение
+                    </label>
+                    {loadingChangeOptions ? (
+                      <p className="text-xs text-gray-400">Загрузка...</p>
+                    ) : (
+                      <select
+                        value={changeRoomId || ''}
+                        onChange={(e) => setChangeRoomId(Number(e.target.value) || null)}
+                        className="w-full px-3 py-2.5 text-sm border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="">— Без изменений —</option>
+                        {changeOptions.rooms.map((room) => (
+                          <option key={room.id} value={room.id}>
+                            {room.name}
+                            {room.building ? ` (${room.building})` : ''}
+                            {room.floor ? `, этаж ${room.floor}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
+                  {/* Новый ответственный */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Новый ответственный
+                    </label>
+                    {loadingChangeOptions ? (
+                      <p className="text-xs text-gray-400">Загрузка...</p>
+                    ) : (
+                      <select
+                        value={changeResponsible}
+                        onChange={(e) => setChangeResponsible(e.target.value)}
+                        className="w-full px-3 py-2.5 text-sm border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="">— Без изменений —</option>
+                        {changeOptions.employees.map((emp) => (
+                          <option key={emp.id} value={emp.full_name}>
+                            {emp.full_name}{emp.position ? ` (${emp.position})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
+                  {/* Предупреждение */}
+                  {(changeRoomId || changeResponsible.trim()) && (
+                    <div className="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                      <p className="text-xs text-blue-700 dark:text-blue-300">
+                        ⚠️ При подтверждении будут изменены:
+                      </p>
+                      <ul className="text-xs text-blue-600 dark:text-blue-400 mt-1 space-y-0.5 list-disc list-inside">
+                        {changeRoomId && <li>Помещение изменено</li>}
+                        {changeResponsible.trim() && <li>Ответственный изменён</li>}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Кнопки подтверждения */}
+                  <div className="flex gap-2 pt-2">
+                    <button
+                      onClick={() => handleConfirmWithChange(true)}
+                      disabled={confirming !== null}
+                      className="flex-1 px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition disabled:opacity-50 font-medium flex items-center justify-center gap-2 text-sm"
+                    >
+                      {confirming === 'found' ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4" />
+                      )}
+                      Найден
+                    </button>
+                    <button
+                      onClick={() => handleConfirmWithChange(false)}
+                      disabled={confirming !== null}
+                      className="flex-1 px-4 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50 font-medium flex items-center justify-center gap-2 text-sm"
+                    >
+                      {confirming === 'missing' ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <XCircle className="w-4 h-4" />
+                      )}
+                      Нет
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setShowChangeModal(false)}
+                  className="w-full mt-4 px-4 py-2 text-sm border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition"
+                >
+                  Отмена
+                </button>
+              </div>
             </div>
           </div>
         )}

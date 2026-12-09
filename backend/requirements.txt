@@ -20,3 +20,5 @@ qrcode
 Pillow
 requests
 slowapi
+scikit-learn
+joblib

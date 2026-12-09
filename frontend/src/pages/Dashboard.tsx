@@ -146,7 +146,7 @@ const Dashboard: React.FC = () => {
     },
     {
       label: 'Помещений',
-      value: stats.rooms || '—',
+      value: stats.rooms ?? '—',
       icon: <Building2 className="w-5 h-5" />,
       color: 'text-accent-600 dark:text-accent-400',
       bg: 'bg-accent-50 dark:bg-accent-900/20',

@@ -31,7 +31,7 @@ interface InventoryCheck {
   id: number;
   name: string;
   check_date: string;
-  check_type: 'full' | 'by_room' | 'by_employee' | 'by_responsible';
+  check_type: 'full' | 'by_room' | 'by_employee' | 'by_responsible' | 'targeted';
   scope_id: number | null;
   scope_name: string | null;
   department_id: number | null;
@@ -72,6 +72,7 @@ const TYPE_LABELS: Record<string, string> = {
   by_room: 'По помещению',
   by_employee: 'По сотруднику',
   by_responsible: 'По ответственному',
+  targeted: 'Точечная проверка',
 };
 
 const TYPE_ICONS: Record<string, React.ReactNode> = {
@@ -79,6 +80,7 @@ const TYPE_ICONS: Record<string, React.ReactNode> = {
   by_room: <Building2 className="w-4 h-4" />,
   by_employee: <User className="w-4 h-4" />,
   by_responsible: <Users className="w-4 h-4" />,
+  targeted: <Package className="w-4 h-4" />,
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -106,6 +108,20 @@ const Inventory: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showQrModal, setShowQrModal] = useState<InventoryCheck | null>(null);
   const [authErrorShown, setAuthErrorShown] = useState(false);
+
+  // Состояние модального окна смены помещения/ответственного
+  const [showChangeModal, setShowChangeModal] = useState<{
+    open: boolean;
+    assetId: number | null;
+    assetName: string;
+    assetInventoryNumber: string;
+    currentLocation: string;
+    currentResponsible: string;
+  }>({ open: false, assetId: null, assetName: '', assetInventoryNumber: '', currentLocation: '', currentResponsible: '' });
+  const [changeRoomId, setChangeRoomId] = useState<number | null>(null);
+  const [changeResponsible, setChangeResponsible] = useState('');
+  const [changeOptions, setChangeOptions] = useState<{rooms: any[]; employees: any[]}>({ rooms: [], employees: [] });
+  const [loadingChangeOptions, setLoadingChangeOptions] = useState(false);
 
   const checkAuth = useCallback((): boolean => {
     const token = localStorage.getItem('token');
@@ -159,6 +175,18 @@ const Inventory: React.FC = () => {
 
   useEffect(() => {
     fetchChecks();
+  }, [fetchChecks]);
+
+  // Автооткрытие инвентаризации по ?check_id= (из AI-рекомендаций)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const checkId = params.get('check_id');
+    if (checkId) {
+      params.delete('check_id');
+      const newUrl = window.location.pathname + (params.toString() ? `?${params.toString()}` : '');
+      window.history.replaceState({}, '', newUrl);
+      fetchCheckDetails(Number(checkId));
+    }
   }, [fetchChecks]);
 
   const fetchCheckDetails = async (checkId: number) => {
@@ -350,6 +378,69 @@ const Inventory: React.FC = () => {
     }
   };
 
+  // Загрузка опций для смены помещения/ответственного
+  const loadChangeOptions = async (checkId: number) => {
+    setLoadingChangeOptions(true);
+    try {
+      const token = localStorage.getItem('token')!;
+      const res = await fetch(`/api/inventory-checks/${checkId}/change-options`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setChangeOptions(data);
+      }
+    } catch (err) {
+      console.error('loadChangeOptions error:', err);
+    } finally {
+      setLoadingChangeOptions(false);
+    }
+  };
+
+  // Открыть модальное окно смены
+  const openChangeModal = (checkId: number, assetId: number, assetName: string, assetInventoryNumber: string, currentLocation: string, currentResponsible: string) => {
+    setShowChangeModal({ open: true, assetId, assetName, assetInventoryNumber, currentLocation, currentResponsible });
+    setChangeRoomId(null);
+    setChangeResponsible('');
+    loadChangeOptions(checkId);
+  };
+
+  // Подтверждение с изменением
+  const handleConfirmWithChange = async (checkId: number, assetId: number, found: boolean) => {
+    if (!checkAuth()) return;
+    try {
+      const token = localStorage.getItem('token')!;
+      const params = new URLSearchParams({
+        found: String(found),
+      });
+      if (changeRoomId) params.append('new_room_id', String(changeRoomId));
+      if (changeResponsible.trim()) params.append('new_responsible_person', changeResponsible.trim());
+
+      const res = await fetch(
+        `/api/inventory-checks/${checkId}/confirm/${assetId}?${params.toString()}`,
+        { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        let message = data.message;
+        if (data.changes && data.changes.length > 0) {
+          message += '. ' + data.changes.join('; ');
+        }
+        toast.success(message);
+        setShowChangeModal({ ...showChangeModal, open: false });
+        fetchCheckDetails(checkId);
+      } else if (res.status === 401) {
+        clearAuth();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.detail || 'Ошибка');
+      }
+    } catch (err) {
+      console.error('handleConfirmWithChange error:', err);
+      toast.error('Ошибка соединения');
+    }
+  };
+
   // ====================== РЕНДЕР ======================
 
   if (loading) {
@@ -497,6 +588,24 @@ const Inventory: React.FC = () => {
           onMarkAllFound={handleMarkAllFound}
           onRefresh={() => fetchCheckDetails(selectedCheck.id)}
           onShowQr={() => setShowQrModal(selectedCheck)}
+          onChangeAsset={(assetId, assetName, assetInventoryNumber, currentLocation, currentResponsible) =>
+            openChangeModal(selectedCheck.id, assetId, assetName, assetInventoryNumber, currentLocation, currentResponsible)
+          }
+        />
+      )}
+
+      {/* Change modal */}
+      {showChangeModal.open && (
+        <ChangeAssetModal
+          show={showChangeModal}
+          onClose={() => setShowChangeModal({ ...showChangeModal, open: false })}
+          onConfirm={handleConfirmWithChange}
+          changeOptions={changeOptions}
+          loadingChangeOptions={loadingChangeOptions}
+          onRoomChange={setChangeRoomId}
+          onResponsibleChange={setChangeResponsible}
+          currentRoomId={changeRoomId}
+          currentResponsible={changeResponsible}
         />
       )}
 
@@ -531,10 +640,11 @@ interface CheckDetailViewProps {
   onMarkAllFound: (checkId: number) => void;
   onRefresh: () => void;
   onShowQr: () => void;
+  onChangeAsset: (assetId: number, assetName: string, assetInventoryNumber: string, currentLocation: string, currentResponsible: string) => void;
 }
 
 const CheckDetailView: React.FC<CheckDetailViewProps> = ({
-  check, isAdmin, onBack, onStart, onComplete, onDelete, onConfirm, onSkip, onResetAsset, onMarkAllFound, onRefresh, onShowQr
+  check, isAdmin, onBack, onStart, onComplete, onDelete, onConfirm, onSkip, onResetAsset, onMarkAllFound, onRefresh, onShowQr, onChangeAsset
 }) => {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'pending' | 'found' | 'missing'>('all');
@@ -837,6 +947,13 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
                               title="Отсутствует"
                             >
                               <X className="w-3 h-3" /> Нет
+                            </button>
+                            <button
+                              onClick={() => onChangeAsset(item.asset_id, item.asset_name, item.inventory_number, item.location, item.responsible)}
+                              className="px-2 py-0.5 text-[10px] bg-blue-600 text-white rounded hover:bg-blue-700 transition flex items-center gap-0.5"
+                              title="Изменить помещение и ответственного"
+                            >
+                              <Wrench className="w-3 h-3" /> Изм.
                             </button>
                             <button
                               onClick={() => onSkip(check.id, item.asset_id)}
@@ -1292,6 +1409,191 @@ const QrModal: React.FC<QrModalProps> = ({ check, onClose }) => {
           className="w-full mt-4 px-4 py-2 text-sm border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition"
         >
           Закрыть
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// ====================== МОДАЛЬНОЕ ОКНО СМЕНЫ ПОМЕЩЕНИЯ/ОТВЕТСТВЕННОГО ======================
+
+interface ChangeAssetModalProps {
+  show: {
+    open: boolean;
+    assetId: number | null;
+    assetName: string;
+    assetInventoryNumber: string;
+    currentLocation: string;
+    currentResponsible: string;
+  };
+  onClose: () => void;
+  onConfirm: (checkId: number, assetId: number, found: boolean) => void;
+  changeOptions: { rooms: any[]; employees: any[] };
+  loadingChangeOptions: boolean;
+  onRoomChange: (roomId: number | null) => void;
+  onResponsibleChange: (name: string) => void;
+  currentRoomId: number | null;
+  currentResponsible: string;
+}
+
+const ChangeAssetModal: React.FC<ChangeAssetModalProps> = ({
+  show, onClose, onConfirm, changeOptions, loadingChangeOptions,
+  onRoomChange, onResponsibleChange, currentRoomId, currentResponsible,
+}) => {
+  const [confirming, setConfirming] = useState<'found' | 'missing' | null>(null);
+  const [checkId, setCheckId] = useState<number>(0);
+
+  // Извлекаем checkId из URL при открытии
+  useEffect(() => {
+    if (show.open) {
+      const params = new URLSearchParams(window.location.search);
+      const cid = params.get('check_id');
+      if (cid) {
+        setCheckId(parseInt(cid));
+      }
+    }
+  }, [show.open]);
+
+  if (!show.open) return null;
+
+  const hasChanges = currentRoomId !== null || currentResponsible.trim() !== '';
+
+  const handleConfirm = async (found: boolean) => {
+    if (!show.assetId) return;
+    setConfirming(found ? 'found' : 'missing');
+    try {
+      await onConfirm(checkId, show.assetId, found);
+    } finally {
+      setConfirming(null);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div
+        className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-1 flex items-center gap-2">
+          <Wrench className="w-5 h-5 text-blue-600" />
+          Изменить данные актива
+        </h3>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+          {show.assetInventoryNumber} — {show.assetName}
+        </p>
+
+        {/* Текущие данные */}
+        <div className="mb-4 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg space-y-1.5">
+          <div className="flex justify-between text-xs">
+            <span className="text-gray-500 dark:text-gray-400">Помещение:</span>
+            <span className="text-gray-800 dark:text-gray-200">{show.currentLocation || '—'}</span>
+          </div>
+          <div className="flex justify-between text-xs">
+            <span className="text-gray-500 dark:text-gray-400">Ответственный:</span>
+            <span className="text-gray-800 dark:text-gray-200">{show.currentResponsible || '—'}</span>
+          </div>
+        </div>
+
+        {/* Новое помещение */}
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Новое помещение
+            </label>
+            {loadingChangeOptions ? (
+              <p className="text-xs text-gray-400">Загрузка...</p>
+            ) : (
+              <select
+                value={currentRoomId || ''}
+                onChange={(e) => onRoomChange(Number(e.target.value) || null)}
+                className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">— Без изменений —</option>
+                {changeOptions.rooms.map((room: any) => (
+                  <option key={room.id} value={room.id}>
+                    {room.name}
+                    {room.building ? ` (${room.building})` : ''}
+                    {room.floor ? `, этаж ${room.floor}` : ''}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Новый ответственный */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Новый ответственный
+            </label>
+            {loadingChangeOptions ? (
+              <p className="text-xs text-gray-400">Загрузка...</p>
+            ) : (
+              <select
+                value={currentResponsible}
+                onChange={(e) => onResponsibleChange(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">— Без изменений —</option>
+                {changeOptions.employees.map((emp: any) => (
+                  <option key={emp.id} value={emp.full_name}>
+                    {emp.full_name}{emp.position ? ` (${emp.position})` : ''}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Предупреждение */}
+          {hasChanges && (
+            <div className="p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+              <p className="text-xs text-blue-700 dark:text-blue-300">
+                ⚠️ При подтверждении нахождения актива будут изменены:
+              </p>
+              <ul className="text-xs text-blue-600 dark:text-blue-400 mt-1 space-y-0.5 list-disc list-inside">
+                {currentRoomId && (
+                  <li>Помещение изменено</li>
+                )}
+                {currentResponsible.trim() && (
+                  <li>Ответственный изменён</li>
+                )}
+              </ul>
+            </div>
+          )}
+
+          {/* Кнопки подтверждения */}
+          <div className="flex gap-2 pt-2">
+            <button
+              onClick={() => handleConfirm(true)}
+              disabled={confirming !== null}
+              className="flex-1 px-4 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition disabled:opacity-50 font-medium flex items-center justify-center gap-2 text-sm"
+            >
+              {confirming === 'found' ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4" />
+              )}
+              Найден (с изменением)
+            </button>
+            <button
+              onClick={() => handleConfirm(false)}
+              disabled={confirming !== null}
+              className="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:opacity-50 font-medium flex items-center justify-center gap-2 text-sm"
+            >
+              {confirming === 'missing' ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <XCircle className="w-4 h-4" />
+              )}
+              Отсутствует
+            </button>
+          </div>
+        </div>
+
+        <button
+          onClick={onClose}
+          className="w-full mt-4 px-4 py-2 text-sm border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition"
+        >
+          Отмена
         </button>
       </div>
     </div>

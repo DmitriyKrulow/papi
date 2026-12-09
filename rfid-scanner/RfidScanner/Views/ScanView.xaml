@@ -169,6 +169,13 @@
                                                 ToolTip="Подтвердить, что актив найден"
                                                 Click="ConfirmAssetButton_Click"/>
                                         
+                                        <Button Content="✏️ Изм." Padding="6,3" Margin="0,0,6,0"
+                                                FontSize="10" Background="{DynamicResource ThemeInfo}" Foreground="White"
+                                                Visibility="{Binding IsConfirmed, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=Inverse}"
+                                                IsEnabled="{Binding IsConfirmed, Converter={StaticResource InverseBooleanConverter}}"
+                                                ToolTip="Изменить помещение и ответственного"
+                                                Click="ChangeAssetButton_Click"/>
+                                    
                                         <Border Background="{Binding StatusColor}" Padding="8,3" CornerRadius="4"
                                                 VerticalAlignment="Center">
                                             <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="Bold" Foreground="White"/>

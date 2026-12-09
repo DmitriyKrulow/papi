@@ -62,6 +62,8 @@ services:
     volumes:
       # Загружаемые файлы (документы, фото, отчёты, Excel) сохраняются в named volume
       - uploads_data:/app/uploads
+      # ML-модели сохраняются на volume — не умрут при пересборке контейнера
+      - ml_models:/app/models
     ports:
       # Веб-интерфейс API (Swagger /docs) наружу: только 8080.
       # Наружу публикуются ровно два порта - APP_PORT (SPA) и API_PORT (API).
@@ -117,5 +119,6 @@ services:
 volumes:
   pgdata:
   uploads_data:
+  ml_models:  # Для ML-моделей (сохраняются между пересборками)
   certdata:  # Для SSL-сертификатов Let's Encrypt
   webroot:   # Для challenge-файлов Let's Encrypt

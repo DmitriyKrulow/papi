@@ -57,6 +57,12 @@ public class ScanViewModel : INotifyPropertyChanged
     private int _readErrorCount; // Счётчик ошибок считывания подряд
     private string _currentUser = "Пользователь";
     private bool _autoConfirm;
+    private AssetDisplayItem? _pendingChangeAsset;
+    private List<Dictionary<string, object>> _availableRooms = new();
+    private List<Dictionary<string, object>> _availableEmployees = new();
+    private string? _selectedRoomName;
+    private string? _selectedResponsibleName;
+    private bool _isChangingAsset;
 
     public ScanViewModel(SessionManager sessionManager, SilentModeService silentMode, 
         RfidApiClient apiClient, LocalStoreService localStore, AssetCacheService assetCache,
@@ -492,6 +498,52 @@ public class ScanViewModel : INotifyPropertyChanged
         set => SetProperty(ref _autoConfirm, value);
     }
 
+    public AssetDisplayItem? PendingChangeAsset
+    {
+        get => _pendingChangeAsset;
+        set => SetProperty(ref _pendingChangeAsset, value);
+    }
+
+    public List<Dictionary<string, object>> AvailableRooms
+    {
+        get => _availableRooms;
+        set
+        {
+            if (_availableRooms == value) return;
+            _availableRooms = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public List<Dictionary<string, object>> AvailableEmployees
+    {
+        get => _availableEmployees;
+        set
+        {
+            if (_availableEmployees == value) return;
+            _availableEmployees = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string? SelectedRoomName
+    {
+        get => _selectedRoomName;
+        set => SetProperty(ref _selectedRoomName, value);
+    }
+
+    public string? SelectedResponsibleName
+    {
+        get => _selectedResponsibleName;
+        set => SetProperty(ref _selectedResponsibleName, value);
+    }
+
+    public bool IsChangingAsset
+    {
+        get => _isChangingAsset;
+        set => SetProperty(ref _isChangingAsset, value);
+    }
+
     // ==================== Команды ====================
 
     public ICommand ProcessTagCommand => new RelayCommand<string>(tag =>
@@ -718,6 +770,147 @@ public class ScanViewModel : INotifyPropertyChanged
             StatusText = "⚠ Нет активов для подтверждения";
             HintText = "Сначала отсканируйте RFID-метки";
         }
+    });
+
+    /// <summary>
+    /// Открыть диалог смены помещения и ответственного
+    /// </summary>
+    public ICommand ChangeAssetCommand => new AsyncRelayCommand<AssetDisplayItem>(async (asset) =>
+    {
+        if (asset == null || _sessionManager.CurrentSession == null) return;
+        
+        try
+        {
+            IsChangingAsset = true;
+            PendingChangeAsset = asset;
+            SelectedRoomName = null;
+            SelectedResponsibleName = null;
+            
+            StatusText = "🔄 Загрузка списка помещений и сотрудников...";
+            HintText = "Подождите...";
+            
+            // Загружаем доступные помещения и сотрудников
+            var options = await _apiClient.GetChangeOptionsAsync(_sessionManager.CurrentSession.InventoryId);
+            
+            if (options.ContainsKey("success") && options["success"] is bool success && !success)
+            {
+                StatusText = "⚠ Ошибка загрузки";
+                HintText = options.GetValueOrDefault("message")?.ToString() ?? "Не удалось загрузить данные";
+                return;
+            }
+            
+            if (options.TryGetValue("rooms", out var roomsObj) && roomsObj is List<Dictionary<string, object>> rooms)
+            {
+                AvailableRooms = rooms;
+            }
+            if (options.TryGetValue("employees", out var employeesObj) && employeesObj is List<Dictionary<string, object>> employees)
+            {
+                AvailableEmployees = employees;
+            }
+            
+            StatusText = $"✏️ Выберите новое помещение для: {asset.AssetName}";
+            HintText = "Выберите помещение и/или ответственного, затем подтвердите";
+        }
+        catch (Exception ex)
+        {
+            StatusText = "⚠ Ошибка";
+            HintText = $"Не удалось загрузить данные: {ex.Message}";
+        }
+        finally
+        {
+            IsChangingAsset = false;
+        }
+    });
+
+    /// <summary>
+    /// Подтвердить актив с изменением помещения и ответственного
+    /// </summary>
+    public ICommand ConfirmAssetWithChangeCommand => new AsyncRelayCommand(async () =>
+    {
+        if (PendingChangeAsset == null || _sessionManager.CurrentSession == null) return;
+        
+        try
+        {
+            IsChangingAsset = true;
+            StatusText = "🔄 Сохранение изменений...";
+            HintText = "Подождите...";
+            
+            // Определяем ID выбранного помещения
+            int? newRoomId = null;
+            if (!string.IsNullOrEmpty(SelectedRoomName))
+            {
+                var room = AvailableRooms.FirstOrDefault(r => r.TryGetValue("name", out var n) && n?.ToString() == SelectedRoomName);
+                if (room != null && room.TryGetValue("id", out var id))
+                {
+                    newRoomId = Convert.ToInt32(id);
+                }
+            }
+            
+            // Определяем выбранного ответственного
+            string? newResponsible = null;
+            if (!string.IsNullOrEmpty(SelectedResponsibleName))
+            {
+                newResponsible = SelectedResponsibleName;
+            }
+            
+            var result = await _apiClient.ConfirmAssetAsync(
+                _sessionManager.CurrentSession.InventoryId, 
+                PendingChangeAsset.AssetId,
+                newRoomId,
+                newResponsible
+            );
+            
+            if (result.TryGetValue("success", out var s) && 
+                (s is bool b && b || string.Equals(s?.ToString(), "True", StringComparison.OrdinalIgnoreCase)))
+            {
+                PendingChangeAsset.MarkAsChecked();
+                PendingChangeAsset.IsConfirmed = true;
+                UpdateConfirmedCount();
+                
+                StatusText = $"✅ {PendingChangeAsset.AssetName} — подтверждено с изменениями";
+                
+                string changes = "";
+                if (result.TryGetValue("changes", out var changesObj) && changesObj is List<string> changesList && changesList.Count > 0)
+                {
+                    changes = "\n" + string.Join("\n", changesList);
+                }
+                HintText = $"Актив подтверждён" + changes;
+                
+                PendingChangeAsset = null;
+                SelectedRoomName = null;
+                SelectedResponsibleName = null;
+                AvailableRooms.Clear();
+                AvailableEmployees.Clear();
+            }
+            else
+            {
+                StatusText = "⚠ Ошибка подтверждения";
+                HintText = result.GetValueOrDefault("message")?.ToString() ?? "Не удалось подтвердить";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText = "⚠ Ошибка";
+            HintText = $"Не удалось сохранить: {ex.Message}";
+        }
+        finally
+        {
+            IsChangingAsset = false;
+        }
+    });
+
+    /// <summary>
+    /// Отменить изменение актива
+    /// </summary>
+    public ICommand CancelChangeCommand => new RelayCommand(() =>
+    {
+        PendingChangeAsset = null;
+        SelectedRoomName = null;
+        SelectedResponsibleName = null;
+        AvailableRooms.Clear();
+        AvailableEmployees.Clear();
+        StatusText = "Ожидание сканирования...";
+        HintText = "💡 Поднесите RFID-сканер на 1-3 см к метке и дождитесь сигнала";
     });
 
     /// <summary>

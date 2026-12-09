@@ -23,7 +23,7 @@ COPY . .
 
 # Non-root user and uploads directory (mounted as a volume in compose)
 RUN useradd -m appuser \
-    && mkdir -p /app/uploads/documents /app/uploads/reports /app/uploads/inventory /app/uploads/asset_photos /app/uploads/prints \
+    && mkdir -p /app/uploads/documents /app/uploads/reports /app/uploads/inventory /app/uploads/asset_photos /app/uploads/prints /app/models \
     && chown -R appuser:appuser /app
 USER appuser
 
