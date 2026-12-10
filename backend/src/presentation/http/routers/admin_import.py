@@ -87,6 +87,77 @@ def _resolve_room(candidates: List[Room], floor, building, department) -> Option
     return max(candidates, key=score)
 
 
+def _build_room_indexes(rooms: List[Room]):
+    """
+    Строит индексы помещений для быстрого поиска:
+    по нормализованному названию и по полному адресу
+    (Название - Этаж - Здание - Отдел).
+    """
+    by_name: Dict[str, List[Room]] = {}
+    by_address: Dict[str, List[Room]] = {}
+    for room in rooms:
+        if room.name:
+            by_name.setdefault(_norm(room.name), []).append(room)
+        full_address = _room_location_address(room)
+        if full_address:
+            by_address.setdefault(_norm(full_address), []).append(room)
+    return by_name, by_address
+
+
+def _find_asset_room(
+    asset: Asset,
+    by_name: Dict[str, List[Room]],
+    by_address: Dict[str, List[Room]],
+) -> Optional[Room]:
+    """
+    Определяет помещение актива для заполнения шаблона.
+    Сначала используется прямая связь (room_id), затем адрес размещения
+    (location_address) сопоставляется с помещениями из БД, чтобы в шаблоне
+    все 4 столбца (Название, Этаж, Здание, Отдел) были заполнены.
+    """
+    room = asset.assigned_room
+    if room is not None:
+        return room
+
+    address = (asset.location_address or '').strip()
+    if not address:
+        return None
+
+    norm_address = _norm(address)
+
+    # 1. Точное совпадение полного адреса помещения
+    if norm_address in by_address:
+        return by_address[norm_address][0]
+
+    # 2. Точное совпадение названия помещения
+    if norm_address in by_name:
+        return by_name[norm_address][0]
+
+    # 3. Адрес начинается с названия помещения ("Название - Этаж - ...")
+    for name, rooms in by_name.items():
+        if name and (
+            norm_address.startswith(name + ' - ')
+            or norm_address.startswith(name + '-')
+            or norm_address.startswith(name + ' ')
+        ):
+            return rooms[0]
+
+    # 4. Частичное совпадение по названию
+    for name, rooms in by_name.items():
+        if name and name in norm_address:
+            return rooms[0]
+
+    # 5. По первому слову адреса
+    words = address.split()
+    if words:
+        first_word = _norm(words[0])
+        for name, rooms in by_name.items():
+            if name and first_word in name:
+                return rooms[0]
+
+    return None
+
+
 # ======================================================================
 # Стили для Excel
 # ======================================================================
@@ -140,6 +211,12 @@ async def download_import_template(
     try:
         wb = Workbook()
 
+        # Помещения из БД нужны и для заполнения листа "Активы", и для листа "Помещения"
+        rooms = db.query(Room).filter(
+            Room.is_active == True
+        ).order_by(Room.name).all()
+        rooms_by_name, rooms_by_address = _build_room_indexes(rooms)
+
         # ==================== Лист 1: Активы ====================
         ws_assets = wb.active
         if ws_assets is not None:
@@ -164,11 +241,27 @@ async def download_import_template(
                 ws_assets.cell(row=row_idx, column=2, value=asset.name or '')
                 ws_assets.cell(row=row_idx, column=3, value=asset.responsible_person or '')
                 ws_assets.cell(row=row_idx, column=4, value='')  # Сотрудник (вручено) - заполнить
-                # Помещение - разбито на 4 столбца (используем room.name, а не location_address)
-                ws_assets.cell(row=row_idx, column=5, value=asset.assigned_room.name if asset.assigned_room else '')  # Название
-                ws_assets.cell(row=row_idx, column=6, value=asset.assigned_room.floor or '' if asset.assigned_room else '')  # Этаж
-                ws_assets.cell(row=row_idx, column=7, value=asset.assigned_room.building or '' if asset.assigned_room else '')  # Здание
-                ws_assets.cell(row=row_idx, column=8, value=asset.assigned_room.department.name if (asset.assigned_room and asset.assigned_room.department) else '')  # Отдел
+
+                # Помещение - разбито на 4 столбца. Определяем помещение актива
+                # по room_id или по адресу размещения, чтобы все столбцы были заполнены
+                # значениями из списка помещений.
+                room = _find_asset_room(asset, rooms_by_name, rooms_by_address)
+                if room is not None:
+                    dept_name = room.department.name if room.department else ''
+                    room_name_value = room.name or ''
+                    room_floor_value = room.floor or ''
+                    room_building_value = room.building or ''
+                    room_department_value = dept_name or ''
+                else:
+                    room_name_value = ''
+                    room_floor_value = ''
+                    room_building_value = ''
+                    room_department_value = ''
+
+                ws_assets.cell(row=row_idx, column=5, value=room_name_value)  # Название
+                ws_assets.cell(row=row_idx, column=6, value=room_floor_value)  # Этаж
+                ws_assets.cell(row=row_idx, column=7, value=room_building_value)  # Здание
+                ws_assets.cell(row=row_idx, column=8, value=room_department_value)  # Отдел
                 row_idx += 1
 
             # Автоширина столбцов
@@ -230,10 +323,6 @@ async def download_import_template(
         room_headers = ['Название', 'Этаж', 'Здание', 'Отдел']
         for col_idx, header in enumerate(room_headers, 1):
             ws_rooms.cell(row=1, column=col_idx, value=header)
-
-        rooms = db.query(Room).filter(
-            Room.is_active == True
-        ).order_by(Room.name).all()
 
         for row_idx, room in enumerate(rooms, 2):
             ws_rooms.cell(row=row_idx, column=1, value=room.name)
@@ -369,9 +458,9 @@ async def import_assets_from_excel(
             responsible = row[2] if row[2] else None
             employee = row[3] if row[3] else None
             room_name = row[4] if row[4] else None  # Название помещения
-            room_floor = row[5] if row[5] else None  # Этаж (не используется для импорта)
-            room_building = row[6] if row[6] else None  # Здание (не используется для импорта)
-            room_department = row[7] if row[7] else None  # Отдел (не используется для импорта)
+            room_floor = row[5] if row[5] else None  # Этаж (подсказка для выбора помещения)
+            room_building = row[6] if row[6] else None  # Здание (подсказка для выбора помещения)
+            room_department = row[7] if row[7] else None  # Отдел (подсказка для выбора помещения)
 
             # Пропускаем пустые строки
             if not inv_number or not str(inv_number).strip():
