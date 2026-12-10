@@ -224,7 +224,8 @@ async def download_import_template(
 
             headers = [
                 'Инв. номер', 'Название актива', 'Ответственный за хранение', 'Сотрудник (вручено)',
-                'Помещение: Название', 'Помещение: Этаж', 'Помещение: Здание', 'Помещение: Отдел'
+                'Помещение: Название', 'Помещение: Этаж', 'Помещение: Здание', 'Помещение: Отдел',
+                'Описание'
             ]
 
             for col_idx, header in enumerate(headers, 1):
@@ -262,12 +263,16 @@ async def download_import_template(
                 ws_assets.cell(row=row_idx, column=6, value=room_floor_value)  # Этаж
                 ws_assets.cell(row=row_idx, column=7, value=room_building_value)  # Здание
                 ws_assets.cell(row=row_idx, column=8, value=room_department_value)  # Отдел
+                ws_assets.cell(row=row_idx, column=9, value=asset.description or '')  # Описание
                 row_idx += 1
 
             # Автоширина столбцов
             for col_idx in range(1, len(headers) + 1):
                 max_length = len(str(headers[col_idx - 1]))
                 ws_assets.column_dimensions[get_column_letter(col_idx)].width = max(max_length + 5, 25)
+
+            # Столбец "Описание" — шире, так как содержит произвольный текст
+            ws_assets.column_dimensions[get_column_letter(9)].width = 60
 
             ws_assets.auto_filter.ref = ws_assets.dimensions
             ws_assets.freeze_panes = 'A2'
@@ -378,7 +383,8 @@ async def import_assets_from_excel(
     - Ответственный за хранение (из листа "Пользователи")
     - Сотрудник (вручено) (из листа "Сотрудники")
     - Помещение размещения (из листа "Помещения")
-    
+    - Описание (произвольный текст; заменяет текущее описание актива)
+
     Также должны быть листы "Пользователи", "Сотрудники" и "Помещения" для валидации.
     """
     try:
@@ -440,9 +446,18 @@ async def import_assets_from_excel(
             rooms_dict.setdefault(room.name, []).append(room)
 
         # Читаем данные из листа Активы ПОКА workbook ещё открыт
-        asset_rows = list(ws_assets.iter_rows(min_row=2, max_row=ws_assets.max_row, max_col=8, values_only=True))
+        header_row = next(ws_assets.iter_rows(min_row=1, max_row=1, values_only=True), ())
+        asset_rows = list(ws_assets.iter_rows(min_row=2, max_row=ws_assets.max_row, max_col=9, values_only=True))
 
         wb.close()
+
+        # Индекс столбца "Описание" определяем по заголовку, чтобы старые
+        # шаблоны без этого столбца не затирали существующие описания.
+        description_col_idx: Optional[int] = None
+        for idx, header in enumerate(header_row or ()):
+            if header is not None and _norm(header) == 'описание':
+                description_col_idx = idx
+                break
 
         # Обрабатываем лист Активы
         results = {
@@ -453,14 +468,22 @@ async def import_assets_from_excel(
         }
 
         for row_idx, row in enumerate(asset_rows, start=2):
-            inv_number = row[0] if row[0] else None
-            asset_name = row[1] if row[1] else None
-            responsible = row[2] if row[2] else None
-            employee = row[3] if row[3] else None
-            room_name = row[4] if row[4] else None  # Название помещения
-            room_floor = row[5] if row[5] else None  # Этаж (подсказка для выбора помещения)
-            room_building = row[6] if row[6] else None  # Здание (подсказка для выбора помещения)
-            room_department = row[7] if row[7] else None  # Отдел (подсказка для выбора помещения)
+            def cell(idx: int):
+                """Безопасно читает значение ячейки (старые шаблоны короче)."""
+                return row[idx] if len(row) > idx else None
+
+            inv_number = cell(0)
+            asset_name = cell(1)
+            responsible = cell(2)
+            employee = cell(3)
+            room_name = cell(4)  # Название помещения
+            room_floor = cell(5)  # Этаж (подсказка для выбора помещения)
+            room_building = cell(6)  # Здание (подсказка для выбора помещения)
+            room_department = cell(7)  # Отдел (подсказка для выбора помещения)
+            # Описание — произвольный текст. Если столбца нет (старый шаблон),
+            # описание не меняем.
+            has_description_col = description_col_idx is not None
+            description = cell(description_col_idx) if has_description_col else None
 
             # Пропускаем пустые строки
             if not inv_number or not str(inv_number).strip():
@@ -587,6 +610,12 @@ async def import_assets_from_excel(
                     continue
             else:
                 logger.info(f"No room_name provided for asset {inv_number}, room_name value: '{room_name}'")
+
+            # Обновляем описание актива — обычное текстовое поле (комментарий).
+            # Значение из Excel заменяет текущее; пустая ячейка очищает описание.
+            if has_description_col:
+                asset.description = str(description).strip() if description is not None and str(description).strip() else None
+
             results["updated"] += 1
 
         # Сохраняем все изменения

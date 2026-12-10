@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from typing import Optional
 
@@ -11,6 +12,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 from . import Base
+
+logger = logging.getLogger(__name__)
+
 
 # Стандартные категории фотографий
 DEFAULT_PHOTO_CATEGORIES = [
@@ -136,6 +140,56 @@ class AssetTypeConfig(Base):
 def _normalize_type_name(name: str) -> str:
     """Нормализует название типа для поиска дублей (регистр, пробелы, ё/е)."""
     return (name or '').strip().lower().replace('ё', 'е')
+
+
+# Устаревшие (дублирующие) типы: код -> код канонического типа.
+# Активы переносятся на канонический тип, дубликат деактивируется.
+DEPRECATED_TYPE_CODES = {
+    # «Портьеры (жалюзи)» — дубль «Жалюзи или полузанавески»
+    "curtains_blinds": "blinds",
+    # «Стол или стойка» — обобщённый тип, переносится в «Мебель»
+    "table_or_stand": "furniture",
+    # «Стул или скамья» — обобщённый тип, переносится в «Стулья»
+    "chair_or_bench": "chairs",
+}
+
+
+def _merge_deprecated_types(db) -> None:
+    """
+    Переносит активы с устаревших дублирующих типов на канонические
+    и деактивирует сами дубликаты, чтобы они не отображались в выборе.
+    """
+    from .asset import Asset
+
+    for old_code, new_code in DEPRECATED_TYPE_CODES.items():
+        old_type = db.query(AssetTypeConfig).filter_by(code=old_code).first()
+        if old_type is None:
+            continue
+
+        new_type = db.query(AssetTypeConfig).filter_by(code=new_code).first()
+        if new_type is None:
+            logger.warning(
+                "Типы имущества: не найден канонический тип '%s' для '%s'",
+                new_code,
+                old_code,
+            )
+            continue
+
+        moved = db.query(Asset).filter(Asset.asset_type == old_code).update(
+            {Asset.asset_type: new_code}, synchronize_session=False
+        )
+        db.query(Asset).filter(Asset.asset_type_config_id == old_type.id).update(
+            {Asset.asset_type_config_id: new_type.id}, synchronize_session=False
+        )
+        old_type.is_active = False
+        if moved:
+            logger.info(
+                "Типы имущества: '%s' объединён с '%s', перенесено активов: %s",
+                old_code,
+                new_code,
+                moved,
+            )
+
 
 
 def seed_asset_types(db):
@@ -577,7 +631,7 @@ def seed_asset_types(db):
             "icon": "🔋",
             "category": "engineering",
             "description": "Источники бесперебойного питания (ИБП)",
-            "default_depreciation_years": 7,
+            "default_depreciation_years": 5,
             "default_maintenance_type": "inspection",
             "maintenance_interval_months": 12,
         },
@@ -787,7 +841,7 @@ def seed_asset_types(db):
             "icon": "🪑",
             "category": "office",
             "description": "Двухтумбовые письменные столы",
-            "default_depreciation_years": 7,
+            "default_depreciation_years": 15,
             "default_maintenance_type": "inspection",
             "maintenance_interval_months": 12,
         },
@@ -887,7 +941,7 @@ def seed_asset_types(db):
             "icon": "🗄️",
             "category": "office",
             "description": "Металлические шкафы",
-            "default_depreciation_years": 10,
+            "default_depreciation_years": 20,
             "default_maintenance_type": "inspection",
             "maintenance_interval_months": 24,
         },
@@ -942,22 +996,12 @@ def seed_asset_types(db):
             "maintenance_interval_months": 6,
         },
         {
-            "code": "curtains_blinds",
-            "name": "Портьеры (жалюзи)",
-            "icon": "🪟",
-            "category": "building",
-            "description": "Портьеры и жалюзи",
-            "default_depreciation_years": 5,
-            "default_maintenance_type": "inspection",
-            "maintenance_interval_months": 12,
-        },
-        {
             "code": "desk_one_pedestal",
             "name": "Стол однотумбовый",
             "icon": "🪑",
             "category": "office",
             "description": "Однотумбовые письменные столы",
-            "default_depreciation_years": 7,
+            "default_depreciation_years": 15,
             "default_maintenance_type": "inspection",
             "maintenance_interval_months": 12,
         },
@@ -967,7 +1011,7 @@ def seed_asset_types(db):
             "icon": "🗄️",
             "category": "office",
             "description": "Металлические шкафы с двумя ячейками",
-            "default_depreciation_years": 10,
+            "default_depreciation_years": 20,
             "default_maintenance_type": "inspection",
             "maintenance_interval_months": 24,
         },
@@ -987,29 +1031,9 @@ def seed_asset_types(db):
             "icon": "📚",
             "category": "office",
             "description": "Стационарные стеллажи",
-            "default_depreciation_years": 10,
+            "default_depreciation_years": 20,
             "default_maintenance_type": "inspection",
             "maintenance_interval_months": 24,
-        },
-        {
-            "code": "table_or_stand",
-            "name": "Стол или стойка",
-            "icon": "🪑",
-            "category": "office",
-            "description": "Столы или стойки",
-            "default_depreciation_years": 7,
-            "default_maintenance_type": "inspection",
-            "maintenance_interval_months": 12,
-        },
-        {
-            "code": "chair_or_bench",
-            "name": "Стул или скамья",
-            "icon": "🪑",
-            "category": "office",
-            "description": "Стулья или скамьи",
-            "default_depreciation_years": 7,
-            "default_maintenance_type": "inspection",
-            "maintenance_interval_months": 12,
         },
         {
             "code": "wall_clock",
@@ -1122,6 +1146,66 @@ def seed_asset_types(db):
             "maintenance_interval_months": 12,
         },
         {
+            "code": "safe",
+            "name": "Сейф (для документов строгой учёты, бланков)",
+            "icon": "🔐",
+            "category": "office",
+            "description": "Сейфы для документов строгой учёты и бланков",
+            "default_depreciation_years": 20,
+            "default_maintenance_type": "inspection",
+            "maintenance_interval_months": 24,
+        },
+        {
+            "code": "office_cabinet",
+            "name": "Шкаф канцелярский (деревянный)",
+            "icon": "🗄️",
+            "category": "office",
+            "description": "Деревянные канцелярские шкафы",
+            "default_depreciation_years": 15,
+            "default_maintenance_type": "inspection",
+            "maintenance_interval_months": 24,
+        },
+        {
+            "code": "coat_rack",
+            "name": "Вешалка напольная / гардеробная стойка",
+            "icon": "🧥",
+            "category": "office",
+            "description": "Напольные вешалки и гардеробные стойки",
+            "default_depreciation_years": 10,
+            "default_maintenance_type": "inspection",
+            "maintenance_interval_months": 24,
+        },
+        {
+            "code": "reception_table",
+            "name": "Стол для приёма граждан (стойка приёма)",
+            "icon": "🪑",
+            "category": "office",
+            "description": "Столы и стойки для приёма граждан",
+            "default_depreciation_years": 15,
+            "default_maintenance_type": "inspection",
+            "maintenance_interval_months": 12,
+        },
+        {
+            "code": "projection_equipment",
+            "name": "Проекционное оборудование (панель/проектор для совещаний)",
+            "icon": "📽️",
+            "category": "equipment",
+            "description": "Проекторы и панели для совещаний",
+            "default_depreciation_years": 5,
+            "default_maintenance_type": "inspection",
+            "maintenance_interval_months": 12,
+        },
+        {
+            "code": "turnstile",
+            "name": "Турникет/ограждение зала обслуживания",
+            "icon": "🚧",
+            "category": "security",
+            "description": "Турникеты и ограждения залов обслуживания",
+            "default_depreciation_years": 10,
+            "default_maintenance_type": "inspection",
+            "maintenance_interval_months": 12,
+        },
+        {
             "code": "other",
             "name": "Прочее",
             "icon": "📋",
@@ -1162,5 +1246,8 @@ def seed_asset_types(db):
             type_obj.set_photo_categories(default_cats)
             db.add(type_obj)
             existing_names.add(normalized_name)
+
+    _merge_deprecated_types(db)
     db.commit()
+
 
