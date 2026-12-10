@@ -6,6 +6,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { useNavSections } from '../navigation/navItems';
 import { Sun, Moon, UserCog, LogOut, Menu, X, Bell, Search, X as XIcon } from 'lucide-react';
 import NotificationDropdown from '../notifications/NotificationDropdown';
+import { AssetTypeNames } from '../../types';
 
 interface SearchResult {
   id: number;
@@ -149,28 +150,7 @@ const TopBar = () => {
   };
 
   const getAssetTypeIcon = (assetType?: string) => {
-    const icons: Record<string, string> = {
-      furniture: '🪑',
-      computer: '💻',
-      printer: '🖨️',
-      multifunction: '🖥️',
-      it_network: '🖧',
-      fire_extinguisher: '🧯',
-      security: '🛡️',
-      ventilation: '❄️',
-      electrical: '⚡',
-      power_supply: '🔋',
-      plumbing: '🚿',
-      doors_windows: '🚪',
-      tools: '🔧',
-      appliances: '🔌',
-      parking: '🅿️',
-      communication: '📞',
-      consumables: '📦',
-      ppe: '🦺',
-      other: '📦',
-    };
-    return icons[assetType || ''] || '📦';
+    return AssetTypeNames[assetType || '']?.icon || '📦';
   };
 
   return (
