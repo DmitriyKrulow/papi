@@ -157,6 +157,7 @@ async def list_assets(
     storage_address: Optional[int] = Query(None, description="ID storage_address для фильтра"),
     recursive_storage: bool = Query(True, description="Рекурсивно включать дочерние локации"),
     include_hidden: bool = False,
+    expired: bool = Query(False, description="Только активы с истёкшим сроком эксплуатации"),
     sort_by: Optional[str] = Query(None, pattern="^(inventory_number|name|status|current_value|department_name|responsible_person|location_address|employee_name|asset_type)$"),
     sort_dir: Optional[str] = Query(None, pattern="^(asc|desc)$"),
     # Фильтры по пустым полям
@@ -184,6 +185,15 @@ async def list_assets(
         
         if asset_type:
             query = query.filter(Asset.asset_type == asset_type)
+        
+        if expired:
+            query = query.filter(
+                Asset.commissioning_date.isnot(None),
+                Asset.depreciation_years.isnot(None),
+                text(
+                    "CURRENT_DATE > commissioning_date + make_interval(years => depreciation_years)"
+                ),
+            )
         
         if search:
             search_pattern = f"%{search}%"

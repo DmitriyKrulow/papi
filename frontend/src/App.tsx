@@ -33,6 +33,7 @@ import AnalyticsPage from './pages/AnalyticsPage';
 import DisposalPage from './pages/DisposalPage';
 import RegulatoryPage from './pages/RegulatoryPage';
 import ReconciliationPage from './pages/ReconciliationPage';
+import NormsPage from './pages/NormsPage';
 import Warehouse from './pages/Warehouse';
 import RoomInventoryPrint from './pages/RoomInventoryPrint';
 import { Toaster } from 'react-hot-toast';
@@ -241,6 +242,13 @@ function App() {
               <Route path="/admin" element={
                 <AdminRoute>
                   <AdminPanel />
+                </AdminRoute>
+              } />
+              
+              {/* Положенность (только админ) */}
+              <Route path="/norms" element={
+                <AdminRoute>
+                  <NormsPage />
                 </AdminRoute>
               } />
               

@@ -36,6 +36,7 @@ export const useNavSections = (isAdmin: boolean): NavSection[] => [
     title: 'Управление',
     items: isAdmin ? [
       { path: '/admin', label: 'Панель управления', icon: <Settings className="w-5 h-5" /> },
+      { path: '/norms', label: 'Положенность', icon: <ClipboardList className="w-5 h-5" /> },
       { path: '/warehouse', label: 'Склад', icon: <Boxes className="w-5 h-5" /> },
       { path: '/audit', label: 'Журнал аудита', icon: <FileText className="w-5 h-5" /> },
       { path: '/analytics', label: 'Аналитика', icon: <TrendingUp className="w-5 h-5" /> },

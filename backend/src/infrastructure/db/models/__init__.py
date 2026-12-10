@@ -39,6 +39,7 @@ from .storage_address import StorageAddress
 from .warehouse_location import WarehouseLocation
 from .inventory_schedule import InventorySchedule, ReconciliationRecord
 from .regulatory_document import RegulatoryDocument, EquipmentStandard, ResponsibilityRecord
+from .norm import Norm
 from .room_inventory_print import RoomInventoryPrint
 from .transfer_act import TransferAct
 from .asset_transfer_history import AssetTransferHistory
@@ -74,6 +75,7 @@ __all__ = [
     "NotificationSettings",
     "SystemSettings",
     "AuditLog",
+    "Norm",
     "RoomInventoryPrint",
     "TransferAct",
     "AssetTransferHistory",

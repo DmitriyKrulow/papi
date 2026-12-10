@@ -1,6 +1,6 @@
 // frontend/src/pages/Assets.tsx
 import { useState, useEffect, useCallback, useMemo, useRef, useLayoutEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AssetStatusMap } from '../types';
 import { AssetTypeNames } from '../types';
 import type { Asset, AssetTypeConfig } from '../types';
@@ -50,6 +50,7 @@ const Assets: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterAssetType, setFilterAssetType] = useState('');
+  const [filterExpired, setFilterExpired] = useState(false);
   const [filterDepartment, setFilterDepartment] = useState('');
   const [filterLocation, setFilterLocation] = useState('');
   const [filterEmployee, setFilterEmployee] = useState('');
@@ -78,6 +79,7 @@ const Assets: React.FC = () => {
   const [departmentSearch, setDepartmentSearch] = useState('');
   const [deptDropdownOpen, setDeptDropdownOpen] = useState(false);
   const [activeInventory, setActiveInventory] = useState<any>(null);
+  const [searchParams] = useSearchParams();
 
   // Состояние для раскрытия строк и отображения единиц актива
   const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
@@ -196,6 +198,24 @@ const Assets: React.FC = () => {
     searchFocusedRef.current = true;
   }, []);
 
+  // Применяем фильтры, переданные через URL (переход из вкладки «Положенность»)
+  useEffect(() => {
+    const urlAssetType = searchParams.get('asset_type');
+    const urlExpired = searchParams.get('expired') === 'true';
+    if (urlAssetType) {
+      setFilterAssetType(urlAssetType);
+      setCurrentPage(1);
+    }
+    if (urlExpired) {
+      setFilterExpired(true);
+      setCurrentPage(1);
+    }
+    if (urlAssetType || urlExpired) {
+      setFiltersExpanded(true);
+    }
+  }, [searchParams]);
+
+
   // Debounce для поиска по комнатам внутри dropdown
   useEffect(() => {
     if (roomSearchTimerRef.current) clearTimeout(roomSearchTimerRef.current);
@@ -263,7 +283,7 @@ const Assets: React.FC = () => {
     return assets;
   }, [assets]);
 
-  const activeFilterCount = [filterStatus, filterAssetType, filterDepartment, filterLocation, filterEmployee].filter(Boolean).length;
+  const activeFilterCount = [filterStatus, filterAssetType, filterDepartment, filterLocation, filterEmployee, filterExpired].filter(Boolean).length;
 
   const getToken = async () => localStorage.getItem('token') || '';
   
@@ -453,6 +473,7 @@ fetch('/api/asset-types/', { headers })
       if (debouncedSearchTerm) params.set('search', debouncedSearchTerm);
       if (filterStatus) params.set('status', filterStatus);
       if (filterAssetType) params.set('asset_type', filterAssetType);
+      if (filterExpired) params.set('expired', 'true');
       if (filterDepartment) params.set('department', filterDepartment);
       if (filterLocation) params.set('location', filterLocation);
       if (filterEmployee) params.set('employee', filterEmployee);
@@ -764,6 +785,7 @@ const handleEditClick = (asset: Asset) => {
       if (debouncedSearchTerm) params.set('search', debouncedSearchTerm);
       if (filterStatus) params.set('status', filterStatus);
       if (filterAssetType) params.set('asset_type', filterAssetType);
+      if (filterExpired) params.set('expired', 'true');
       if (filterDepartment) params.set('department', filterDepartment);
       if (filterEmployee) params.set('employee', filterEmployee);
       if (filterLocation) params.set('location', filterLocation);
@@ -805,7 +827,7 @@ const handleEditClick = (asset: Asset) => {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, pageSize, debouncedSearchTerm, filterStatus, filterAssetType, filterDepartment, filterLocation, filterEmployee, showHidden, sortConfig, emptyDepartment, emptyLocation, emptyResponsible, emptySerialNumber, emptyModel, emptyPurchaseDate, emptyWarrantyExpiry]);
+  }, [currentPage, pageSize, debouncedSearchTerm, filterStatus, filterAssetType, filterExpired, filterDepartment, filterLocation, filterEmployee, showHidden, sortConfig, emptyDepartment, emptyLocation, emptyResponsible, emptySerialNumber, emptyModel, emptyPurchaseDate, emptyWarrantyExpiry]);
 
   useEffect(() => {
     loadAssets();
@@ -985,7 +1007,7 @@ const handleEditClick = (asset: Asset) => {
           </button>
           {activeFilterCount > 0 && (
             <button
-              onClick={() => { setFilterStatus(''); setFilterAssetType(''); setFilterDepartment(''); setFilterLocation(''); setFilterEmployee(''); setCurrentPage(1); setEmptyDepartment(false); setEmptyLocation(false); setEmptyResponsible(false); setEmptySerialNumber(false); setEmptyModel(false); setEmptyPurchaseDate(false); setEmptyWarrantyExpiry(false); }}
+              onClick={() => { setFilterStatus(''); setFilterAssetType(''); setFilterExpired(false); setFilterDepartment(''); setFilterLocation(''); setFilterEmployee(''); setCurrentPage(1); setEmptyDepartment(false); setEmptyLocation(false); setEmptyResponsible(false); setEmptySerialNumber(false); setEmptyModel(false); setEmptyPurchaseDate(false); setEmptyWarrantyExpiry(false); }}
               className="px-3 py-2 text-sm text-blue-600 hover:text-blue-800 border border-blue-200 rounded-lg hover:bg-blue-50 transition whitespace-nowrap dark:text-blue-400 dark:hover:text-blue-300 dark:border-blue-700 dark:hover:bg-blue-900"
             >
               Сбросить
@@ -1015,6 +1037,22 @@ const handleEditClick = (asset: Asset) => {
                 <option key={config.code} value={config.code}>{config.name}</option>
               ))}
             </select>
+            <label
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm cursor-pointer transition select-none ${
+                filterExpired
+                  ? 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700'
+                  : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-600'
+              }`}
+              title="Показать только активы с истёкшим сроком эксплуатации"
+            >
+              <input
+                type="checkbox"
+                checked={filterExpired}
+                onChange={(e) => { setFilterExpired(e.target.checked); setCurrentPage(1); }}
+                className="rounded"
+              />
+              Превысили срок эксплуатации
+            </label>
             <div className="relative">
               <div className="relative">
                 <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />

@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import text
 from datetime import datetime
 from io import BytesIO
 from openpyxl import Workbook
@@ -45,6 +46,7 @@ async def export_assets_excel(
     asset_type: str | None = None,
     active_only: bool = True,
     include_hidden: bool = False,
+    expired: bool = False,
     empty_department: bool = False,
     empty_location: bool = False,
     empty_responsible: bool = False,
@@ -80,6 +82,14 @@ async def export_assets_excel(
             query = query.filter(Asset.responsible_person.ilike(f"%{employee}%"))
         if asset_type:
             query = query.filter(Asset.asset_type == asset_type)
+        if expired:
+            query = query.filter(
+                Asset.commissioning_date.isnot(None),
+                Asset.depreciation_years.isnot(None),
+                text(
+                    "CURRENT_DATE > commissioning_date + make_interval(years => depreciation_years)"
+                ),
+            )
         if empty_department:
             query = query.filter(Asset.department_code == None)
         if empty_location:

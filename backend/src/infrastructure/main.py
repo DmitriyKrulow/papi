@@ -172,6 +172,7 @@ def register_routers():
     from src.presentation.http.routers.asset_units import router as asset_units_router
     from src.presentation.http.routers.asset_split import router as asset_split_router
     from src.presentation.http.routers.admin_import import router as admin_import_router
+    from src.presentation.http.routers.norms import router as norms_router
 
     app.include_router(admin_import_router, prefix="/api")
     app.include_router(assets_router, prefix="/api")
@@ -213,6 +214,7 @@ def register_routers():
     app.include_router(transfer_acts_router, prefix="/api")
     app.include_router(asset_units_router, prefix="/api")
     app.include_router(asset_split_router, prefix="/api")
+    app.include_router(norms_router, prefix="/api")
 
 
 def seed_notification_templates(db):
