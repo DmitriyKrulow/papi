@@ -1928,7 +1928,6 @@ const AdminPanel: React.FC = () => {
                 <li>Здесь вы можете управлять пользователями, подразделениями и сотрудниками</li>
                 <li>Подразделения используются для размещения активов</li>
                 <li>Сотрудники могут быть назначены ответственными за активы</li>
-                <li>Начальный администратор: <strong className="text-blue-900 dark:text-blue-200">admin</strong> (пароль: <strong className="text-blue-900 dark:text-blue-200">admin123</strong>)</li>
               </ul>
             </div>
             
