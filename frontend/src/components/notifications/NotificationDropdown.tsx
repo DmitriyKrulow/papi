@@ -198,7 +198,7 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ onCountChan
                       }`}>
                         {notif.title}
                       </p>
-                      <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2">
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2">
                         {notif.message}
                       </p>
                       <div className="flex items-center gap-1 mt-1">

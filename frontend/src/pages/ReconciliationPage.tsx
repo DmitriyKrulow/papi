@@ -1,5 +1,6 @@
 // frontend/src/pages/ReconciliationPage.tsx
 import React, { useState, useEffect } from 'react';
+import ErrorState from '../components/common/ErrorState';
 
 interface ReconciliationItem {
   id: number;
@@ -16,20 +17,25 @@ interface ReconciliationItem {
 const ReconciliationPage: React.FC = () => {
   const [records, setRecords] = useState<ReconciliationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
 
   const fetchRecords = async () => {
     try {
+      setLoading(true);
+      setError(null);
       const token = localStorage.getItem('token');
       const response = await fetch(`/api/reconciliation/history?year=${selectedYear}`, {
         headers: { 'Authorization': `Bearer ${token}` },
       });
-      if (response.ok) {
-        const data = await response.json();
-        setRecords(data.records || data || []);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
       }
+      const data = await response.json();
+      setRecords(data.records || data || []);
     } catch (err) {
       console.error('Failed to fetch reconciliation:', err);
+      setError('Не удалось загрузить историю сверок');
     } finally {
       setLoading(false);
     }
@@ -41,6 +47,10 @@ const ReconciliationPage: React.FC = () => {
 
   if (loading) {
     return <div className="text-center py-8 text-gray-500">Загрузка...</div>;
+  }
+
+  if (error) {
+    return <ErrorState message={error} onRetry={fetchRecords} />;
   }
 
   return (

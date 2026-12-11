@@ -1,6 +1,8 @@
 // frontend/src/pages/RfidKeysPage.tsx
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
+import ErrorState from '../components/common/ErrorState';
+import { useConfirm } from '../hooks/useConfirm';
 
 interface RfidKey {
   id: number;
@@ -20,9 +22,11 @@ interface RfidStats {
 }
 
 const RfidKeysPage: React.FC = () => {
+  const { confirm, confirmModal } = useConfirm();
   const [keys, setKeys] = useState<RfidKey[]>([]);
   const [stats, setStats] = useState<RfidStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [newKeyName, setNewKeyName] = useState('');
   const [createdKey, setCreatedFullKey] = useState<string | null>(null);
@@ -32,22 +36,28 @@ const RfidKeysPage: React.FC = () => {
 
   const fetchKeys = async () => {
     try {
+      setLoading(true);
+      setError(null);
       const token = localStorage.getItem('token');
       const [keysRes, statsRes] = await Promise.all([
         fetch('/api/admin/rfid-keys', { headers: { 'Authorization': `Bearer ${token}` } }),
         fetch('/api/admin/rfid-keys/stats', { headers: { 'Authorization': `Bearer ${token}` } }),
       ]);
       
-      if (keysRes.ok) {
-        const data = await keysRes.json();
-        setKeys(data.keys || []);
+      if (!keysRes.ok) {
+        throw new Error(`HTTP ${keysRes.status}`);
       }
+      
+      const data = await keysRes.json();
+      setKeys(data.keys || []);
+      
       if (statsRes.ok) {
-        const data = await statsRes.json();
-        setStats(data);
+        const statsData = await statsRes.json();
+        setStats(statsData);
       }
     } catch (err) {
       console.error('Failed to fetch RFID keys:', err);
+      setError('Не удалось загрузить список ключей RFID');
     } finally {
       setLoading(false);
     }
@@ -118,7 +128,12 @@ const RfidKeysPage: React.FC = () => {
   };
 
   const handleDeactivate = async (keyId: number) => {
-    if (!confirm('Деактивировать этот ключ? Сканер перестанет работать.')) return;
+    if (!(await confirm({
+      title: 'Деактивировать ключ?',
+      message: 'Сканер перестанет работать.',
+      confirmText: 'Деактивировать',
+      confirmVariant: 'danger',
+    }))) return;
     
     try {
       const token = localStorage.getItem('token');
@@ -139,7 +154,12 @@ const RfidKeysPage: React.FC = () => {
   };
 
   const handleDelete = async (keyId: number) => {
-    if (!confirm('Удалить этот ключ навсегда? Это действие нельзя отменить.')) return;
+    if (!(await confirm({
+      title: 'Удалить ключ?',
+      message: 'Это действие нельзя отменить.',
+      confirmText: 'Удалить',
+      confirmVariant: 'danger',
+    }))) return;
     
     try {
       const token = localStorage.getItem('token');
@@ -174,8 +194,13 @@ const RfidKeysPage: React.FC = () => {
     return <div className="text-center py-8 text-gray-500">Загрузка...</div>;
   }
 
+  if (error) {
+    return <ErrorState message={error} onRetry={fetchKeys} />;
+  }
+
   return (
     <div className="space-y-6">
+      {confirmModal}
       {/* Connection Status */}
       <div className={`rounded-lg p-4 border ${
         connectionStatus === 'connected' 
@@ -210,7 +235,7 @@ const RfidKeysPage: React.FC = () => {
 
       {/* Stats */}
       {stats && (
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
             <div className="text-2xl font-bold text-blue-900 dark:text-blue-300">{stats.total_keys}</div>
             <div className="text-sm text-blue-700 dark:text-blue-400">Всего ключей</div>
@@ -247,7 +272,7 @@ const RfidKeysPage: React.FC = () => {
           <button
             onClick={handleCreateKey}
             disabled={creating}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition text-sm disabled:opacity-50"
+            className="bg-brand-500 text-white px-4 py-2 rounded-card-sm hover:bg-brand-600 transition text-sm disabled:opacity-50"
           >
             {creating ? 'Создание...' : 'Создать ключ'}
           </button>

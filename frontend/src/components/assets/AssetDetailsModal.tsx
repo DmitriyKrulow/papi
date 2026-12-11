@@ -26,6 +26,8 @@ const AssetDetailsModal: React.FC<AssetDetailsModalProps> = ({ asset, onClose, o
   const [showAddEvent, setShowAddEvent] = useState(false);
   const [loadingEvents, setLoadingEvents] = useState(false);
   const [loadingRepairs, setLoadingRepairs] = useState(false);
+  const [eventsError, setEventsError] = useState<string | null>(null);
+  const [repairsError, setRepairsError] = useState<string | null>(null);
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const [printPhotos, setPrintPhotos] = useState<string[]>([]);
   const [printPhotosMeta, setPrintPhotosMeta] = useState<any[]>([]);
@@ -36,6 +38,9 @@ const AssetDetailsModal: React.FC<AssetDetailsModalProps> = ({ asset, onClose, o
   const [printPhotosFull, setPrintPhotosFull] = useState<{ src: string; meta: any }[]>([]);
   const [isPreparingPrintFull, setIsPreparingPrintFull] = useState(false);
   const [shouldPrint, setShouldPrint] = useState(false);
+
+  // QR-код актива генерируется на бэкенде (локально), без внешних сервисов
+  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
   
   const [newEvent, setNewEvent] = useState({
     event_type: 'repair',
@@ -51,11 +56,13 @@ const AssetDetailsModal: React.FC<AssetDetailsModalProps> = ({ asset, onClose, o
   const fetchMaintenanceEvents = async () => {
     if (!asset) return;
     setLoadingEvents(true);
+    setEventsError(null);
     try {
       const res = await api.get(`/maintenance-events/asset/${asset.id}`);
       setMaintenanceEvents(res.data.items || []);
     } catch (err) {
       console.error('Ошибка загрузки событий:', err);
+      setEventsError('Не удалось загрузить историю обслуживания');
     } finally {
       setLoadingEvents(false);
     }
@@ -66,14 +73,41 @@ useEffect(() => {
     fetchRepairHistory();
   }, [asset?.id]);
 
+  // Загрузка QR-кода актива с бэкенда (локальная генерация, без внешних сервисов)
+  useEffect(() => {
+    if (!asset?.id) return;
+    let objectUrl: string | null = null;
+    let cancelled = false;
+
+    const loadQr = async () => {
+      try {
+        const res = await api.get(`/assets/${asset.id}/qr-image`, { responseType: 'blob' });
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(res.data as Blob);
+        setQrCodeUrl(objectUrl);
+      } catch (err) {
+        console.error('Ошибка загрузки QR-кода:', err);
+      }
+    };
+
+    loadQr();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [asset?.id]);
+
   const fetchRepairHistory = async () => {
     if (!asset) return;
     setLoadingRepairs(true);
+    setRepairsError(null);
     try {
       const res = await api.get(`/assets/${asset.id}/repair-history`);
       setRepairHistory(res.data.items || []);
     } catch (err) {
       console.error('Ошибка загрузки истории ремонтов:', err);
+      setRepairsError('Не удалось загрузить историю ремонтов');
     } finally {
       setLoadingRepairs(false);
     }
@@ -234,7 +268,6 @@ const getStatusColor = (status: string): string => {
     
     // Мебель
     'furniture': ['serial_number', 'manufacturer_name', 'manufacturer_code', 'model', 'weight'],
-    'furniture_server': ['serial_number', 'manufacturer_name', 'manufacturer_code', 'model', 'weight'],
     'furniture_storage': ['serial_number', 'manufacturer_name', 'manufacturer_code', 'model', 'weight'],
     
     // Инженерные системы
@@ -503,10 +536,8 @@ const getStatusColor = (status: string): string => {
     getRepairStatusBadge,
   ]);
 
-  // QR-код для актива
+  // Ссылка на актив (для подвала печатного документа); QR генерируется на бэкенде
   const assetUrl = `${window.location.origin}/assets/${asset.id}`;
-  const qrCodeData = encodeURIComponent(JSON.stringify({ id: asset.id, inventory: asset.inventory_number, url: assetUrl }));
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${qrCodeData}`;
 
   const handlePreparePrintFull = async () => {
     if (!asset) return;
@@ -905,6 +936,16 @@ return (
 
 {loadingEvents ? (
           <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">Загрузка...</p>
+        ) : eventsError ? (
+          <div className="text-center py-4">
+            <p className="text-sm text-red-600 dark:text-red-400 mb-2">{eventsError}</p>
+            <button
+              onClick={fetchMaintenanceEvents}
+              className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+            >
+              Повторить
+            </button>
+          </div>
         ) : maintenanceEvents.length === 0 ? (
           <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">Нет записей об обслуживании</p>
         ) : (
@@ -944,6 +985,16 @@ return (
 
           {loadingRepairs ? (
             <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">Загрузка...</p>
+          ) : repairsError ? (
+            <div className="text-center py-4">
+              <p className="text-sm text-red-600 dark:text-red-400 mb-2">{repairsError}</p>
+              <button
+                onClick={fetchRepairHistory}
+                className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+              >
+                Повторить
+              </button>
+            </div>
           ) : repairHistory.length === 0 ? (
             <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">Нет заявок на ремонт</p>
           ) : (
@@ -1011,7 +1062,7 @@ return (
               </div>
             </div>
             <div style={{ textAlign: 'right', marginLeft: '16px' }}>
-              <img src={qrCodeUrl} alt="QR-код" className="qr-code-print" />
+              {qrCodeUrl && <img src={qrCodeUrl} alt="QR-код" className="qr-code-print" />}
               <div style={{ fontSize: '8px', color: '#999', marginTop: '2px' }}>Скан для проверки</div>
             </div>
           </div>

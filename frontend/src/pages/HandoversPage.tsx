@@ -1,5 +1,6 @@
 // frontend/src/pages/HandoversPage.tsx
 import React, { useState, useEffect } from 'react';
+import ErrorState from '../components/common/ErrorState';
 
 interface HandoverItem {
   id: number;
@@ -28,26 +29,33 @@ const HandoversPage: React.FC = () => {
   const [activeHandovers, setActiveHandovers] = useState<HandoverItem[]>([]);
   const [stats, setStats] = useState<HandoverStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<'all' | 'overdue'>('all');
 
   const fetchData = async () => {
     try {
+      setLoading(true);
+      setError(null);
       const token = localStorage.getItem('token');
       const [handoversRes, statsRes] = await Promise.all([
         fetch('/api/handovers/all-active', { headers: { 'Authorization': `Bearer ${token}` } }),
         fetch('/api/handovers/stats', { headers: { 'Authorization': `Bearer ${token}` } }),
       ]);
       
-      if (handoversRes.ok) {
-        const data = await handoversRes.json();
-        setActiveHandovers(data.handovers || []);
+      if (!handoversRes.ok) {
+        throw new Error(`HTTP ${handoversRes.status}`);
       }
+      
+      const data = await handoversRes.json();
+      setActiveHandovers(data.handovers || []);
+      
       if (statsRes.ok) {
-        const data = await statsRes.json();
-        setStats(data);
+        const statsData = await statsRes.json();
+        setStats(statsData);
       }
     } catch (err) {
       console.error('Failed to fetch handovers:', err);
+      setError('Не удалось загрузить список передач');
     } finally {
       setLoading(false);
     }
@@ -65,11 +73,15 @@ const HandoversPage: React.FC = () => {
     return <div className="text-center py-8 text-gray-500">Загрузка...</div>;
   }
 
+  if (error) {
+    return <ErrorState message={error} onRetry={fetchData} />;
+  }
+
   return (
     <div className="space-y-6">
       {/* Stats */}
       {stats && (
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
             <div className="text-2xl font-bold text-blue-900 dark:text-blue-300">{stats.total_active}</div>
             <div className="text-sm text-blue-700 dark:text-blue-400">Активных передач</div>

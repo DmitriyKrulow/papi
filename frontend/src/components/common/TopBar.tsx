@@ -300,6 +300,33 @@ const TopBar = () => {
                 className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-accent-400/50 placeholder:text-gray-400"
               />
             </div>
+            {/* Результаты поиска (мобильное меню) */}
+            {searchTerm.length >= 2 && (
+              <div className="mt-2 border border-gray-200 dark:border-gray-700 rounded-lg divide-y divide-gray-100 dark:divide-gray-700 max-h-60 overflow-y-auto bg-white dark:bg-gray-800">
+                {searchLoading ? (
+                  <div className="px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 text-center">Поиск...</div>
+                ) : searchResults.length > 0 ? (
+                  searchResults.map((asset) => (
+                    <button
+                      key={asset.id}
+                      onClick={() => { handleSelectResult(asset.id); setMobileMenuOpen(false); }}
+                      className="w-full px-3 py-2.5 text-left hover:bg-gray-50 dark:hover:bg-gray-700 transition flex items-center gap-3"
+                    >
+                      <span className="text-lg flex-shrink-0">{getAssetTypeIcon(asset.asset_type)}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{asset.name}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                          {asset.inventory_number}
+                          {asset.responsible_person && ` • ${asset.responsible_person}`}
+                        </div>
+                      </div>
+                    </button>
+                  ))
+                ) : (
+                  <div className="px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 text-center">Ничего не найдено</div>
+                )}
+              </div>
+            )}
           </div>
           )}
           

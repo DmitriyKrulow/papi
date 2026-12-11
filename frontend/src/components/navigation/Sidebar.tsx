@@ -86,7 +86,7 @@ const Sidebar = () => {
           return (
             <div key={section.title}>
               {showLabels && (
-                <div className="px-3 py-1.5 text-[10px] font-semibold text-gray-400 dark:text-graphite-600 uppercase tracking-wider">
+                <div className="px-3 py-1.5 text-xs font-semibold text-gray-400 dark:text-graphite-600 uppercase tracking-wider">
                   {section.title}
                 </div>
               )}

@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { X, ChevronLeft, ChevronRight, Trash2, Upload, Download } from 'lucide-react';
 import { useAssetPhotos } from '../../hooks/useAssetPhotos';
+import { useConfirm } from '../../hooks/useConfirm';
 import toast from 'react-hot-toast';
 
 interface AssetPhotoGalleryProps {
@@ -41,6 +42,7 @@ const AssetPhotoGallery: React.FC<AssetPhotoGalleryProps> = ({
   isOpen,
   onClose,
 }) => {
+  const { confirm } = useConfirm();
   const { photos, loading, fetchPhotos, uploadPhoto, deletePhoto, photoCategories, categoriesLoading } = useAssetPhotos(assetId, assetTypeCode);
   const [selectedPhoto, setSelectedPhoto] = useState<any>(null);
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number>(-1);
@@ -121,7 +123,12 @@ const AssetPhotoGallery: React.FC<AssetPhotoGalleryProps> = ({
   };
 
   const handleDelete = async (photoId: number) => {
-    if (!confirm('Удалить фотографию?')) return;
+    if (!(await confirm({
+      title: 'Удалить фотографию?',
+      message: 'Вы уверены, что хотите удалить эту фотографию?',
+      confirmText: 'Удалить',
+      confirmVariant: 'danger',
+    }))) return;
     setDeletingId(photoId);
     try {
       await deletePhoto(photoId);

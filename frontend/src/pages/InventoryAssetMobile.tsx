@@ -1,6 +1,6 @@
 // frontend/src/pages/InventoryAssetMobile.tsx
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import {
   ArrowLeft, CheckCircle2, XCircle, Loader2, Camera, ArrowRight, Wrench
@@ -45,9 +45,10 @@ const InventoryAssetMobile: React.FC = () => {
   const navigate = useNavigate();
   const { getToken, user } = useAuth();
   const [searchParams] = useSearchParams();
+  const params = useParams<{ assetId: string }>();
   
   const checkId = parseInt(searchParams.get('check_id') || '0');
-  const assetId = parseInt(window.location.pathname.split('/').pop() || '0');
+  const assetId = parseInt(params.assetId || '0');
   
   const [asset, setAsset] = useState<Asset | null>(null);
   const [inventory, setInventory] = useState<InventoryCheck | null>(null);
@@ -122,6 +123,41 @@ const InventoryAssetMobile: React.FC = () => {
     }
   };
 
+  // ID пропущенных активов — чтобы не зацикливаться при автопереходе
+  const skippedIdsRef = useRef<Set<number>>(new Set());
+
+  /**
+   * Переход к следующему непроверенному активу.
+   * Если все проверены — возврат к списку с сохранением check_id.
+   */
+  const goToNextAsset = async () => {
+    try {
+      const token = await getToken();
+      if (!token) {
+        navigate(checkId ? `/inventory-mobile?check_id=${checkId}` : '/inventory-mobile');
+        return;
+      }
+      const res = await fetch('/api/inventory-checks/my-assets', {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const assets: Array<{ id: number; last_inventory_confirmed?: boolean }> = await res.json();
+
+      const next = assets.find(
+        (a) => !a.last_inventory_confirmed && a.id !== assetId && !skippedIdsRef.current.has(a.id)
+      );
+
+      if (next) {
+        navigate(`/inventory/asset/${next.id}?check_id=${checkId}`);
+      } else {
+        navigate(checkId ? `/inventory-mobile?check_id=${checkId}` : '/inventory-mobile');
+      }
+    } catch (err) {
+      console.error('goToNextAsset error:', err);
+      navigate(checkId ? `/inventory-mobile?check_id=${checkId}` : '/inventory-mobile');
+    }
+  };
+
   const handleConfirm = async (found: boolean) => {
     if (!asset || !checkId || !assetId) return;
     
@@ -177,7 +213,7 @@ const InventoryAssetMobile: React.FC = () => {
         
         // Переходим к следующему активу через 1 секунду
         setTimeout(() => {
-          navigate('/inventory-mobile');
+          goToNextAsset();
         }, 1000);
       } else {
         const err = await res.json();
@@ -219,9 +255,10 @@ const InventoryAssetMobile: React.FC = () => {
         const data = await res.json();
         toast.success(data.message || 'Актив пропущен');
         
-        // Переходим к следующему активу
+        // Запоминаем пропущенный актив и переходим к следующему
+        skippedIdsRef.current.add(assetId);
         setTimeout(() => {
-          navigate('/inventory-mobile');
+          goToNextAsset();
         }, 1000);
       } else {
         const err = await res.json();
@@ -314,7 +351,7 @@ const InventoryAssetMobile: React.FC = () => {
         
         // Переходим к следующему активу через 1 секунду
         setTimeout(() => {
-          navigate('/inventory-mobile');
+          goToNextAsset();
         }, 1000);
       } else {
         const err = await res.json();
@@ -413,7 +450,7 @@ const InventoryAssetMobile: React.FC = () => {
             Возможно, актив был удален или не существует
           </p>
           <button
-            onClick={() => navigate('/inventory-mobile')}
+            onClick={() => navigate(checkId ? `/inventory-mobile?check_id=${checkId}` : '/inventory-mobile')}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
           >
             Вернуться к инвентаризации
@@ -432,7 +469,7 @@ const InventoryAssetMobile: React.FC = () => {
       <div className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700 sticky top-0 z-10">
         <div className="flex items-center justify-between p-4">
           <button
-            onClick={() => navigate('/inventory-mobile')}
+            onClick={() => navigate(checkId ? `/inventory-mobile?check_id=${checkId}` : '/inventory-mobile')}
             className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
           >
             <ArrowLeft className="w-5 h-5" />

@@ -1,5 +1,5 @@
 // frontend/src/App.tsx
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './hooks/useTheme';
@@ -7,37 +7,49 @@ import { useAuth } from './hooks/useAuth';
 import Sidebar from './components/navigation/Sidebar';
 import TopBar from './components/common/TopBar';
 import AccessDenied from './components/common/AccessDenied';
-import Home from './pages/Home';
-import Dashboard from './pages/Dashboard';
-import Assets from './pages/Assets';
-import AssetCreate from './pages/AssetCreate';
-import AssetDetail from './pages/AssetDetail';
-import AssetEdit from './pages/AssetEdit';
-import Reports from './pages/Reports';
-import Inventory from './pages/Inventory';
-import Marking from './pages/Marking';
-import RepairList from './pages/RepairList';
-import RepairCreate from './pages/RepairCreate';
-import RepairEdit from './pages/RepairEdit';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import PasswordReset from './pages/PasswordReset';
-import Profile from './pages/Profile';
-import AdminPanel from './pages/AdminPanel';
-import InventoryMobile from './pages/InventoryMobile';
-import InventoryAssetMobile from './pages/InventoryAssetMobile';
-import AuditLog from './pages/AuditLog';
-import NotificationsPage from './pages/NotificationsPage';
-import SchedulePage from './pages/SchedulePage';
-import AnalyticsPage from './pages/AnalyticsPage';
-import DisposalPage from './pages/DisposalPage';
-import RegulatoryPage from './pages/RegulatoryPage';
-import ReconciliationPage from './pages/ReconciliationPage';
-import NormsPage from './pages/NormsPage';
-import Warehouse from './pages/Warehouse';
-import RoomInventoryPrint from './pages/RoomInventoryPrint';
 import { Toaster } from 'react-hot-toast';
 import './index.css';
+
+// Ленивая загрузка страниц — уменьшает размер начального бандла.
+const Home = lazy(() => import('./pages/Home'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Assets = lazy(() => import('./pages/Assets'));
+const AssetCreate = lazy(() => import('./pages/AssetCreate'));
+const AssetDetail = lazy(() => import('./pages/AssetDetail'));
+const AssetEdit = lazy(() => import('./pages/AssetEdit'));
+const Reports = lazy(() => import('./pages/Reports'));
+const Inventory = lazy(() => import('./pages/Inventory'));
+const Marking = lazy(() => import('./pages/Marking'));
+const RepairList = lazy(() => import('./pages/RepairList'));
+const RepairCreate = lazy(() => import('./pages/RepairCreate'));
+const RepairEdit = lazy(() => import('./pages/RepairEdit'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const PasswordReset = lazy(() => import('./pages/PasswordReset'));
+const Profile = lazy(() => import('./pages/Profile'));
+const AdminPanel = lazy(() => import('./pages/AdminPanel'));
+const InventoryMobile = lazy(() => import('./pages/InventoryMobile'));
+const InventoryAssetMobile = lazy(() => import('./pages/InventoryAssetMobile'));
+const AuditLog = lazy(() => import('./pages/AuditLog'));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
+const SchedulePage = lazy(() => import('./pages/SchedulePage'));
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
+const DisposalPage = lazy(() => import('./pages/DisposalPage'));
+const RegulatoryPage = lazy(() => import('./pages/RegulatoryPage'));
+const ReconciliationPage = lazy(() => import('./pages/ReconciliationPage'));
+const NormsPage = lazy(() => import('./pages/NormsPage'));
+const Warehouse = lazy(() => import('./pages/Warehouse'));
+const RoomInventoryPrint = lazy(() => import('./pages/RoomInventoryPrint'));
+
+// Фолбэк для лениво загружаемых страниц
+const PageLoader: React.FC = () => (
+  <div className="flex justify-center items-center py-24">
+    <div className="text-center">
+      <div className="w-10 h-10 mx-auto mb-3 border-4 border-gray-200 dark:border-graphite-800 border-t-brand-500 dark:border-t-accent-400 rounded-full animate-spin" />
+      <p className="text-gray-500 dark:text-gray-400 text-sm">Загрузка...</p>
+    </div>
+  </div>
+);
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -95,7 +107,7 @@ class ErrorBoundary extends React.Component<
 
 // Компонент для защиты маршрутов (требуется авторизация)
 const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { loading, token, isAuthenticated, user } = useAuth();
+  const { loading, isAuthenticated, user } = useAuth();
 
   // Если всё ещё загружается — показываем спиннер
   if (loading) {
@@ -124,7 +136,7 @@ const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
 // Компонент для защиты админ-маршрутов (требуется роль admin)
 const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { loading, user, token, isAuthenticated } = useAuth();
+  const { loading, user, isAuthenticated } = useAuth();
 
   // Если всё ещё загружается — показываем спиннер
   if (loading) {
@@ -152,6 +164,7 @@ function App() {
       <AuthProvider>
         <ThemeProvider>
           <LayoutWithSidebar>
+            <Suspense fallback={<PageLoader />}>
             <Routes>
               {/* Публичные маршруты (доступны без авторизации) */}
               <Route path="/" element={<Home />} />
@@ -318,6 +331,7 @@ function App() {
               {/* 404 - перенаправление на главную */}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </Suspense>
           </LayoutWithSidebar>
           <Toaster
             position="top-right"

@@ -43,27 +43,20 @@ class InventoryNumber:
             )
     
     def _is_valid(self) -> bool:
-        """????????? ?????????? ???????????? ??????"""
+        """Проверяет корректность формата номера."""
         value = self.value
-        
-        # ?????? 1: ?????? ????? (??????? 28)
-        if self._PATTERN_DIGIT.match(value):
+        if not value:
+            return False
+        # Формат 1: только цифры (28+)
+        if value.isdigit():
             return len(value) >= self._DIGIT_MIN_LENGTH
-        
-        # ?????? 2: ??????? "?" + ????? (10-14 ????????)
-        if self._PATTERN_PREFIX_C.match(value):
-            digits = value[1:]  # ??????? ???????
+        # Форматы с префиксом '?', 'C' или 'E'
+        if value[0] in ('?', 'C', 'E') and value[1:].isdigit():
+            digits = value[1:]
+            if len(digits) == 8:
+                return True  # prefix_e
             return self._PREFIX_C_MIN_LENGTH <= len(digits) <= self._PREFIX_C_MAX_LENGTH
-        
-        # ?????? 3: ??????? "?" + 8 ????
-        if self._PATTERN_PREFIX_E.match(value):
-            digits = value[1:]  # ??????? ???????
-            return len(digits) == 8
-        
         return False
-    
-    # ========== ???????? ==========
-    
     @property
     def prefix(self) -> Optional[str]:
         """
@@ -94,18 +87,12 @@ class InventoryNumber:
     
     @property
     def type(self) -> str:
-        """
-        ?????????? ??? ??????:
-        - 'digit': ?????? ?????
-        - 'prefix_c': ? ????????? ?
-        - 'prefix_e': ? ????????? ?
-        """
-        if self.prefix in ('?', 'C'):
+        """Возвращает тип: 'digit', 'prefix_c' или 'prefix_e'."""
+        if self.prefix:
+            if self.digits_length == 8:
+                return 'prefix_e'
             return 'prefix_c'
-        elif self.prefix in ('?', 'E'):
-            return 'prefix_e'
         return 'digit'
-    
     @property
     def checksum(self) -> int:
         """

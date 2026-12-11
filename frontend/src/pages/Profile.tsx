@@ -6,7 +6,7 @@ import ProfileForm from '../components/forms/ProfileForm';
 import ChangePasswordForm from '../components/forms/ChangePasswordForm';
 
 const Profile: React.FC = () => {
-  const { user, updateProfile, changePassword, loading, error } = useAuth();
+  const { user, updateProfile, changePassword, loading, error, logout } = useAuth();
   const navigate = useNavigate();
 
   const handleProfileSubmit = async (data: any) => {
@@ -28,6 +28,7 @@ const Profile: React.FC = () => {
   };
 
   const handleLogout = () => {
+    logout();
     navigate('/login');
   };
 

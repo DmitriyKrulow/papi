@@ -5,12 +5,18 @@ import type { Asset, AssetTypeConfig } from '../../types';
 import AssetTypeSearchSelect from './AssetTypeSearchSelect';
 
 interface EditAssetFormProps {
-  existingAsset: Asset;
+  /** Если передан — режим редактирования, иначе — режим создания. */
+  existingAsset?: Asset;
   onSubmit: (data: Asset) => Promise<void>;
   onClose: () => void;
 }
 
-const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset, onSubmit, onClose }) => {
+// Стабильный «пустой» актив для режима создания (чтобы не создавать новый объект на каждый рендер)
+const EMPTY_ASSET = {} as Asset;
+
+const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset: existingAssetProp, onSubmit, onClose }) => {
+  const isEdit = !!existingAssetProp;
+  const existingAsset = existingAssetProp ?? EMPTY_ASSET;
   const [assetTypes, setAssetTypes] = useState<AssetTypeConfig[]>([]);
   const [selectedType, setSelectedType] = useState<string>(existingAsset.asset_type || '');
   const [deptTree, setDeptTree] = useState<any[]>([]);
@@ -159,7 +165,7 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset, onSubmit, 
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<any>({
-    defaultValues: {
+    defaultValues: isEdit ? {
       inventory_number: existingAsset.inventory_number,
       name: existingAsset.name,
       description: existingAsset.description || '',
@@ -190,6 +196,9 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset, onSubmit, 
       rfid_tag: existingAsset.rfid_tag || '',
       storage_address_id: existingAsset.storage_address_id || undefined,
       storage_address_name: existingAsset.storage_address_name || '',
+    } : {
+      status: 'active',
+      quantity: 1,
     },
   });
 
@@ -358,9 +367,9 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset, onSubmit, 
         depreciation_years: data.depreciation_years ? Number(data.depreciation_years) : undefined,
         next_maintenance_date: data.next_maintenance_date || undefined,
         rfid_tag: data.rfid_tag || '',
-        storage_address_id: selectedStorageAddressId ? Number(selectedStorageAddressId) : null,
-        employee_id: selectedEmployeeId ? Number(selectedEmployeeId) : null,
-        is_active: existingAsset.is_active,
+        storage_address_id: selectedStorageAddressId ? Number(selectedStorageAddressId) : undefined,
+        employee_id: selectedEmployeeId ? Number(selectedEmployeeId) : undefined,
+        is_active: existingAsset.is_active ?? true,
         created_at: existingAsset.created_at,
         updated_at: new Date().toISOString(),
       };
@@ -1041,7 +1050,7 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset, onSubmit, 
                             setValue('storage_address_id', undefined);
                             setValue('storage_address_name', '');
                           }
-                          setLocationSearchQuery(room.fullName);
+                          setLocationSearchQuery(room?.fullName ?? loc.name);
                           setLocationDropdownOpen(false);
                         }}
                         className="px-4 py-2.5 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer text-sm text-gray-900 dark:text-gray-100"
@@ -1199,15 +1208,15 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset, onSubmit, 
         <button
           type="submit"
           disabled={isSubmitting}
-          className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          className="flex-1 px-4 py-2 bg-brand-500 text-white rounded-card-sm hover:bg-brand-600 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           {isSubmitting ? (
             <>
               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              Сохранение...
+              {isEdit ? 'Сохранение...' : 'Добавление...'}
             </>
           ) : (
-            'Сохранить'
+            isEdit ? 'Сохранить' : 'Добавить'
           )}
         </button>
       </div>

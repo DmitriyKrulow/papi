@@ -158,6 +158,27 @@ def mock_current_admin():
 
 
 # ============================================================================
+# Пропуск интеграционных тестов при отсутствии fastapi (локальная разработка)
+# ============================================================================
+
+import importlib.util
+_integration_skip_reason = (
+    "Integration tests require fastapi (installed via Docker). "
+    "Run: docker compose up -d && docker exec papi-backend pytest"
+)
+_fastapi_available = importlib.util.find_spec("fastapi") is not None
+
+def pytest_collection_modifyitems(config, items):
+    """Автоматически пропускаем интеграционные тесты, если fastapi не установлен."""
+    if _fastapi_available:
+        return
+    skip_int = pytest.mark.skip(reason=_integration_skip_reason)
+    for item in items:
+        # Все тесты из tests/integration/ пропускаем
+        if "integration" in str(item.fspath):
+            item.add_marker(skip_int)
+
+# ============================================================================
 # Фикстуры для FastAPI test client
 # ============================================================================
 

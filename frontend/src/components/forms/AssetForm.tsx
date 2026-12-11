@@ -174,7 +174,7 @@ const AssetForm: React.FC<AssetFormProps> = ({ onSubmit, defaultValue, loading }
       <button
         type="submit"
         disabled={loading}
-        className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full bg-brand-500 text-white py-2 rounded-card-sm hover:bg-brand-600 transition disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {loading ? 'Сохранение...' : 'Сохранить'}
       </button>

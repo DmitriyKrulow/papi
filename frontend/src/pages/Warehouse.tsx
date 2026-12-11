@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Boxes, Loader2, Building2, Package, ChevronRight, ChevronDown, Archive, Layers, MapPin, Plus, Trash2, X, Pencil, Copy, FolderPlus, MoveRight } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
 
 interface WarehouseRoom {
   id: number;
@@ -66,6 +67,7 @@ interface RenameModal {
 }
 
 const Warehouse: React.FC = () => {
+  const { confirm, confirmModal } = useConfirm();
   const [rooms, setRooms] = useState<WarehouseRoom[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -520,7 +522,12 @@ const Warehouse: React.FC = () => {
   }, [newAddressName, newAddressCapacity, addAddressModal.mode, addAddressModal.parentId, selectedRoom, closeAddAddressModal, fetchTreeData, fetchWarehouseData]);
 
   const handleDeleteAddress = useCallback(async (nodeId: number, nodeLevel: string, parentNodeId: number | null = null) => {
-    if (!confirm('Удалить элемент и все вложенные?')) return;
+    if (!(await confirm({
+      title: 'Удалить элемент?',
+      message: 'Удалить элемент и все вложенные?',
+      confirmText: 'Удалить',
+      confirmVariant: 'danger',
+    }))) return;
 
     try {
       const t = localStorage.getItem('token') || '';
@@ -571,6 +578,7 @@ const Warehouse: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {confirmModal}
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
@@ -692,7 +700,7 @@ const Warehouse: React.FC = () => {
             <button
               onClick={() => searchAssets(searchQuery)}
               disabled={searchLoading || !searchQuery.trim()}
-              className="px-5 py-2.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed rounded-lg transition flex items-center gap-2"
+              className="px-5 py-2.5 text-sm font-medium text-white bg-brand-500 hover:bg-brand-600 disabled:bg-gray-400 disabled:cursor-not-allowed rounded-card-sm transition flex items-center gap-2"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -827,10 +835,61 @@ const Warehouse: React.FC = () => {
               <button
                 onClick={handleAddAddress}
                 disabled={addAddressModal.loading || !newAddressName.trim()}
-                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed rounded-lg transition flex items-center gap-2"
+                className="px-4 py-2 text-sm font-medium text-white bg-brand-500 hover:bg-brand-600 disabled:bg-gray-400 disabled:cursor-not-allowed rounded-card-sm transition flex items-center gap-2"
               >
                 <Loader2 className={`w-4 h-4 ${addAddressModal.loading ? 'animate-spin' : 'hidden'}`} />
                 Добавить
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rename Modal */}
+      {renameModal.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={closeRenameModal} />
+          <div className="relative bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-md overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Переименовать</h3>
+              <button onClick={closeRenameModal} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" aria-label="Закрыть">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="px-6 py-4">
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+                Текущее название: <span className="font-medium text-gray-700 dark:text-gray-300">{renameModal.nodeName}</span>
+              </p>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Новое название *</label>
+                <input
+                  type="text"
+                  value={renameValue}
+                  onChange={(e) => setRenameValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && renameValue.trim() && !renameModal.loading) handleRename();
+                    if (e.key === 'Escape') closeRenameModal();
+                  }}
+                  placeholder="Введите новое название"
+                  className="w-full px-3 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  autoFocus
+                />
+              </div>
+            </div>
+            <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex justify-end gap-3">
+              <button
+                onClick={closeRenameModal}
+                className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg transition"
+              >
+                Отмена
+              </button>
+              <button
+                onClick={handleRename}
+                disabled={renameModal.loading || !renameValue.trim()}
+                className="px-4 py-2 text-sm font-medium text-white bg-brand-500 hover:bg-brand-600 disabled:bg-gray-400 disabled:cursor-not-allowed rounded-card-sm transition flex items-center gap-2"
+              >
+                <Loader2 className={`w-4 h-4 ${renameModal.loading ? 'animate-spin' : 'hidden'}`} />
+                Сохранить
               </button>
             </div>
           </div>
@@ -848,7 +907,7 @@ const Warehouse: React.FC = () => {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => openAddAddressModal('zone')}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-brand-500 hover:bg-brand-600 rounded-card-sm transition"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Зона
@@ -914,6 +973,7 @@ const Warehouse: React.FC = () => {
                       expandedNodes={expandedNodes}
                       onToggle={toggleNode}
                       onDelete={handleDeleteAddress}
+                      onRename={openRenameModal}
                       onAddChild={openAddAddressModal}
                       onMoveAsset={(asset: Asset) => openMoveModal(asset)}
                       treeData={treeData}
@@ -940,6 +1000,7 @@ const Warehouse: React.FC = () => {
                       expandedNodes={expandedNodes}
                       onToggle={toggleNode}
                       onDelete={() => {}}
+                      onRename={openRenameModal}
                       onAddChild={openAddAddressModal}
                       onMoveAsset={(a: Asset) => openMoveModal(a as Asset)}
                       treeData={treeData}
@@ -1051,7 +1112,7 @@ const Warehouse: React.FC = () => {
               <button
                 onClick={handleMoveAsset}
                 disabled={!moveModal.selectedCellId}
-                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed rounded-lg transition flex items-center gap-2"
+                className="px-4 py-2 text-sm font-medium text-white bg-brand-500 hover:bg-brand-600 disabled:bg-gray-400 disabled:cursor-not-allowed rounded-card-sm transition flex items-center gap-2"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />

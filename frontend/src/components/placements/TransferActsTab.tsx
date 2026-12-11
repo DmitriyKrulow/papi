@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../hooks/useAuth';
+import { useConfirm } from '../../hooks/useConfirm';
 import { FileText, CheckCircle2, Archive, Download, Upload, Search, Send } from 'lucide-react';
 
 interface Employee {
@@ -119,6 +120,7 @@ export const TransferActsTab: React.FC<Props> = ({
 }) => {
   const { token: authToken } = useAuth();
   const effectiveToken = token ?? authToken;
+  const { confirm, confirmModal } = useConfirm();
 
   const [acts, setActs] = useState<TransferAct[]>([]);
   const [loadingActs, setLoadingActs] = useState(false);
@@ -280,7 +282,11 @@ export const TransferActsTab: React.FC<Props> = ({
 
   const confirmAct = async (act: TransferAct) => {
     if (!effectiveToken) return;
-    if (!window.confirm(`Подписать акт ${act.act_number}? Сотрудник будет проставлен в данных активов и единиц.`)) return;
+    if (!(await confirm({
+      title: `Подписать акт ${act.act_number}?`,
+      message: 'Сотрудник будет проставлен в данных активов и единиц.',
+      confirmText: 'Подписать',
+    }))) return;
     try {
       const res = await api(`/api/admin/transfer-acts/${act.id}/confirm`, { method: 'POST' }, effectiveToken);
       if (res.ok) {
@@ -298,7 +304,12 @@ export const TransferActsTab: React.FC<Props> = ({
 
   const archiveAct = async (act: TransferAct) => {
     if (!effectiveToken) return;
-    if (!window.confirm(`Архивировать акт ${act.act_number}?`)) return;
+    if (!(await confirm({
+      title: `Архивировать акт ${act.act_number}?`,
+      message: 'Акт будет перемещён в архив.',
+      confirmText: 'Архивировать',
+      confirmVariant: 'danger',
+    }))) return;
     try {
       const res = await api(`/api/admin/transfer-acts/${act.id}/archive`, { method: 'POST' }, effectiveToken);
       if (res.ok) {
@@ -344,6 +355,7 @@ export const TransferActsTab: React.FC<Props> = ({
 
   return (
     <div>
+      {confirmModal}
       <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4 flex items-center gap-2">
         <Send className="w-5 h-5" />
         Акты передачи имущества в пользование
@@ -410,7 +422,7 @@ export const TransferActsTab: React.FC<Props> = ({
             <button
               onClick={handleSearch}
               disabled={searching}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition disabled:opacity-50"
+              className="px-4 py-2 bg-brand-500 text-white rounded-card-sm hover:bg-brand-600 transition disabled:opacity-50"
             >
               {searching ? 'Поиск...' : 'Найти'}
             </button>
@@ -616,7 +628,7 @@ export const TransferActsTab: React.FC<Props> = ({
                     <>
                       <button
                         onClick={() => confirmAct(act)}
-                        className="px-3 py-1.5 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition inline-flex items-center gap-1"
+                        className="px-3 py-1.5 text-xs bg-brand-500 text-white rounded-card-sm hover:bg-brand-600 transition inline-flex items-center gap-1"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" /> Подписать
                       </button>

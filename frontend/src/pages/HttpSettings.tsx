@@ -1,5 +1,6 @@
 // frontend/src/pages/HttpSettings.tsx
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
 interface HttpSettings {
@@ -22,6 +23,7 @@ interface HttpStatus {
 }
 
 const HttpSettingsPage: React.FC = () => {
+  const navigate = useNavigate();
   const [settings, setSettings] = useState<HttpSettings>({
     https_enabled: true,
     https_domain: '',
@@ -444,7 +446,7 @@ const HttpSettingsPage: React.FC = () => {
           </p>
           <div className="flex gap-3">
             <button
-              onClick={() => window.location.href = '/#/marking'}
+              onClick={() => navigate('/marking')}
               className="bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 transition text-sm"
             >
               🖨️ Перепечатать бирки

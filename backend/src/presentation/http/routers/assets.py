@@ -1,7 +1,9 @@
 # backend/src/presentation/http/routers/assets.py
 import os
+import io
 import logging
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import text
 from datetime import datetime
@@ -21,6 +23,7 @@ from src.infrastructure.db.models.asset_type_config import AssetTypeConfig
 from src.infrastructure.db.models.department import Department
 from src.infrastructure.db.models.employee import Employee
 from src.core.services.audit_service import AuditService, AuditAction
+from src.shared.utils import get_frontend_url
 
 router = APIRouter(prefix="/assets", tags=["assets"])
 
@@ -868,3 +871,52 @@ async def get_asset_photos(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/{asset_id}/qr-image")
+async def get_asset_qr_image(
+    asset_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Сгенерировать QR-код актива как PNG (локально, без внешних сервисов).
+
+    QR содержит ссылку на страницу актива. Генерация на бэкенде убирает
+    утечку инвентарных данных во сторонний сервис и зависимость от его доступности.
+    """
+    try:
+        import qrcode
+    except ImportError:
+        raise HTTPException(
+            status_code=500,
+            detail="Библиотека qrcode не установлена. Выполните: pip install qrcode[pil]"
+        )
+
+    asset = db.query(Asset).filter(Asset.id == asset_id).first()
+    if not asset:
+        raise HTTPException(status_code=404, detail="Актив не найден")
+
+    base_url = get_frontend_url(db) or "http://localhost:5173"
+    qr_text = f"{base_url}/assets/{asset_id}"
+
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=10,
+        border=2,
+    )
+    qr.add_data(qr_text)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+
+    return Response(
+        content=buf.getvalue(),
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="asset_{asset_id}_qr.png"'
+        },
+    )

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react"
 import { Trash2, AlertTriangle, XCircle, CheckCircle, Check, Plus } from "lucide-react"
+import { useConfirm } from "../hooks/useConfirm"
+import Modal from "../components/common/Modal"
 
 interface ScheduleItem {
   id: number; name: string; scheduled_date: string; check_category: string; check_type: string;
@@ -49,6 +51,7 @@ function isHoliday(y: number, m: number, d: number): boolean {
 }
 
 function SchedulePage() {
+  const { confirm, confirmModal } = useConfirm();
   const now = new Date();
   const [currentMonth, setCurrentMonth] = useState(now.getMonth());
   const [currentYear, setCurrentYear] = useState(now.getFullYear());
@@ -120,7 +123,7 @@ function SchedulePage() {
 
   // Handlers for delete, reset, move
   const handleDeleteEvent = async (itemId: number) => {
-    if (!window.confirm("Удалить это событие?")) return;
+    if (!(await confirm({ title: "Удалить событие?", message: "Удалить это событие?", confirmText: "Удалить", confirmVariant: "danger" }))) return;
     setDeletingId(itemId);
     try {
       const token = localStorage.getItem("token");
@@ -142,9 +145,7 @@ function SchedulePage() {
   };
 
   const handleResetCalendar = async () => {
-    if (!window.confirm("Вы уверены? Будут удалены ВСЕ запланированные события календаря (scheduled, in_progress, overdue). Выполненные и отменённые останутся.")) {
-      return;
-    }
+    // Подтверждение уже показывается отдельным модальным окном (showResetConfirmModal)
     setResetting(true);
     try {
       const token = localStorage.getItem("token");
@@ -202,10 +203,11 @@ function SchedulePage() {
   const prevMonth=()=>{if(currentMonth===0){setCurrentMonth(11);setCurrentYear(currentYear-1)}else{setCurrentMonth(currentMonth-1)}};
   const nextMonth=()=>{if(currentMonth===11){setCurrentMonth(0);setCurrentYear(currentYear+1)}else{setCurrentMonth(currentMonth+1)}};
   const goToday=()=>{setCurrentMonth(now.getMonth());setCurrentYear(now.getFullYear())};
-  const totalItems=stats?.scheduled+stats?.in_progress+stats?.completed+stats?.overdue||0;
+  const totalItems=(stats?.scheduled ?? 0)+(stats?.in_progress ?? 0)+(stats?.completed ?? 0)+(stats?.overdue ?? 0);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-graphite-950">
+      {confirmModal}
       {/* Toast notification */}
       {toast && (
         <div className="fixed top-4 right-4 z-[100] max-w-sm">
@@ -302,7 +304,7 @@ function SchedulePage() {
                   {/* Event count badge */}
                   {dayEventsCount > 0 && (
                     <div className="absolute top-1 right-1">
-                      <span className={`inline-flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full ${
+                      <span className={`inline-flex items-center justify-center w-5 h-5 text-xs font-bold rounded-full ${
                         dayEventsCount >= 2
                           ? "bg-amber-500 text-white"
                           : "bg-blue-500 text-white"
@@ -353,8 +355,7 @@ function SchedulePage() {
             </div>
           )}
         </div>
-        {(showEditModal && <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 w-full max-w-md">
+        <Modal isOpen={showEditModal} onClose={() => setShowEditModal(false)}>
             <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
               {selectedDate}
               {selectedItems.length > 1 && <span className="text-sm font-normal text-gray-500 ml-2">({selectedItems.length} событий)</span>}
@@ -382,7 +383,7 @@ function SchedulePage() {
                   <div className="flex items-center justify-between mb-1.5">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{it.name}</p>
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded ${getStatusConfig(it.status).bg} ${getStatusConfig(it.status).color}`}>{getStatusConfig(it.status).label}</span>
+                      <span className={`text-xs px-1.5 py-0.5 rounded ${getStatusConfig(it.status).bg} ${getStatusConfig(it.status).color}`}>{getStatusConfig(it.status).label}</span>
                     </div>
                     {/* Delete */}
                     <button onClick={()=>handleDeleteEvent(it.id)} disabled={deletingId===it.id} className="p-1 text-red-600 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition ml-2 flex-shrink-0 disabled:opacity-50" title="Удалить">
@@ -409,10 +410,8 @@ function SchedulePage() {
               <button onClick={handleSaveEdit} disabled={saving} className="btn-primary-modern flex-1">{saving?<span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>:<span>Применить</span>}</button>
               <button onClick={()=>setShowEditModal(false)} className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition text-sm">Закрыть</button>
             </div>
-          </div>
-        </div>)}
-        {(showAutoGenerateModal && <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 w-full max-w-md">
+        </Modal>
+        <Modal isOpen={showAutoGenerateModal} onClose={() => setShowAutoGenerateModal(false)}>
             <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Автогенерация расписания</h3>
             <div className="space-y-3">
               <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Категория</label>
@@ -461,12 +460,10 @@ function SchedulePage() {
               <button onClick={handleAutoGenerate} disabled={generating} className="btn-primary-modern flex-1">{generating?<span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>:<span>Создать</span>}</button>
               <button onClick={()=>setShowAutoGenerateModal(false)} className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition text-sm">Отмена</button>
             </div>
-          </div>
-        </div>)}
+        </Modal>
 
         {/* Auto-generate all types modal */}
-        {(showAutoGenerateAllModal && <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 w-full max-w-md">
+        <Modal isOpen={showAutoGenerateAllModal} onClose={() => setShowAutoGenerateAllModal(false)}>
             <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Автогенерация всех типов</h3>
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
               Будет создано расписание для всех 9 типов проверок: помещения, флеш-накопители, токены, ЭЦП, печати, огнетушители, СИЗ, учения ИБ, учения пожарной безопасности.
@@ -499,12 +496,10 @@ function SchedulePage() {
               </button>
               <button onClick={()=>setShowAutoGenerateAllModal(false)} className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition text-sm">Отмена</button>
             </div>
-          </div>
-        </div>)}
+        </Modal>
 
         {/* Reset calendar confirmation modal */}
-        {(showResetConfirmModal && <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 w-full max-w-md">
+        <Modal isOpen={showResetConfirmModal} onClose={() => setShowResetConfirmModal(false)} closeOnBackdrop={false}>
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center flex-shrink-0">
                 <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400" />
@@ -533,12 +528,10 @@ function SchedulePage() {
               </button>
               <button onClick={()=>setShowResetConfirmModal(false)} className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition text-sm">Отмена</button>
             </div>
-          </div>
-        </div>)}
+        </Modal>
 
         {/* Manual create modal */}
-        {(showManualCreateModal && <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 w-full max-w-md">
+        <Modal isOpen={showManualCreateModal} onClose={() => setShowManualCreateModal(false)}>
             <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
               ✏️ Новое событие — {selectedDate || "выберите дату"}
             </h3>
@@ -562,8 +555,7 @@ function SchedulePage() {
               </button>
               <button onClick={()=>setShowManualCreateModal(false)} className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition text-sm">Отмена</button>
             </div>
-          </div>
-        </div>)}
+        </Modal>
       </main>
     </div>
   );

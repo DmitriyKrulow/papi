@@ -1,14 +1,16 @@
 // frontend/src/pages/Inventory.tsx
-import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { useConfirm } from '../hooks/useConfirm';
 import {
   ClipboardList, Plus, FileText, CheckCircle2, XCircle, Loader2,
   Building2, Users, User, Camera, ChevronRight, QrCode,
   ChevronLeft, Play, Trash2, Search, Clock, Check, X,
-  RefreshCw, Package, Download, Printer, ArrowRight, AlertTriangle
+  RefreshCw, Package, Download, Printer, ArrowRight, AlertTriangle, Wrench
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import api from '../api/client';
 
 // ====================== ТИПЫ ======================
 
@@ -102,6 +104,8 @@ const STATUS_COLORS: Record<string, string> = {
 const Inventory: React.FC = () => {
   const navigate = useNavigate();
   const { isAdmin, user } = useAuth();
+  const { confirm, confirmModal } = useConfirm();
+  const [searchParams] = useSearchParams();
   const [checks, setChecks] = useState<InventoryCheck[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCheck, setSelectedCheck] = useState<InventoryCheck | null>(null);
@@ -208,7 +212,12 @@ const Inventory: React.FC = () => {
   };
 
   const handleStart = async (checkId: number) => {
-    if (!confirm('Начать инвентаризацию? Это сбросит статус проверки у всех активов.')) return;
+    if (!(await confirm({
+      title: 'Начать инвентаризацию?',
+      message: 'Это сбросит статус проверки у всех активов.',
+      confirmText: 'Начать',
+      confirmVariant: 'primary',
+    }))) return;
     if (!checkAuth()) return;
     try {
       const token = localStorage.getItem('token')!;
@@ -234,7 +243,11 @@ const Inventory: React.FC = () => {
   };
 
   const handleComplete = async (checkId: number) => {
-    if (!confirm('Завершить инвентаризацию?')) return;
+    if (!(await confirm({
+      title: 'Завершить инвентаризацию?',
+      message: 'Вы уверены, что хотите завершить инвентаризацию?',
+      confirmText: 'Завершить',
+    }))) return;
     if (!checkAuth()) return;
     try {
       const token = localStorage.getItem('token')!;
@@ -260,7 +273,12 @@ const Inventory: React.FC = () => {
   };
 
   const handleDelete = async (checkId: number) => {
-    if (!confirm('Удалить инвентаризацию? Это действие необратимо.')) return;
+    if (!(await confirm({
+      title: 'Удалить инвентаризацию?',
+      message: 'Это действие необратимо.',
+      confirmText: 'Удалить',
+      confirmVariant: 'danger',
+    }))) return;
     if (!checkAuth()) return;
     try {
       const token = localStorage.getItem('token')!;
@@ -355,7 +373,11 @@ const Inventory: React.FC = () => {
 
   const handleMarkAllFound = async (checkId: number) => {
     if (!checkAuth()) return;
-    if (!confirm('Подтвердить все найденные активы? Это действие отметит все ожидающие активы как найденные.')) return;
+    if (!(await confirm({
+      title: 'Подтвердить все найденные?',
+      message: 'Все ожидающие активы будут отмечены как найденные.',
+      confirmText: 'Подтвердить все',
+    }))) return;
     try {
       const token = localStorage.getItem('token')!;
       const res = await fetch(
@@ -456,6 +478,7 @@ const Inventory: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto space-y-5">
+      {confirmModal}
       {/* Header */}
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
@@ -530,7 +553,7 @@ const Inventory: React.FC = () => {
                         </div>
                         <div>
                           <h3 className="font-semibold text-sm text-gray-900 dark:text-gray-100">{check.name}</h3>
-                          <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                           <p className="text-xs text-gray-500 dark:text-gray-400">
                             {TYPE_LABELS[check.check_type]}
                             {check.scope_name ? ` • ${check.scope_name}` : ''}
                           </p>
@@ -542,19 +565,19 @@ const Inventory: React.FC = () => {
                     <div className="grid grid-cols-3 gap-2 text-center mb-2.5">
                       <div className="bg-gray-50 dark:bg-graphite-800/50 rounded-card-sm p-1.5">
                         <p className="text-base font-bold text-gray-900 dark:text-gray-100">{check.total_checked}</p>
-                        <p className="text-[10px] text-gray-500 dark:text-gray-400">Всего</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Всего</p>
                       </div>
                       <div className="bg-green-50 dark:bg-green-900/10 rounded-card-sm p-1.5">
                         <p className="text-base font-bold text-green-600 dark:text-green-400">{check.found}</p>
-                        <p className="text-[10px] text-gray-500 dark:text-gray-400">Найдено</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Найдено</p>
                       </div>
                       <div className="bg-red-50 dark:bg-red-900/10 rounded-card-sm p-1.5">
                         <p className="text-base font-bold text-red-600 dark:text-red-400">{check.missing}</p>
-                        <p className="text-[10px] text-gray-500 dark:text-gray-400">Нет</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Нет</p>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[10px] text-gray-400 dark:text-gray-500 mb-2">
+                    <div className="flex items-center justify-between text-xs text-gray-400 dark:text-gray-500 mb-2">
                       <span>{check.creator_name || '—'}</span>
                       <span>{check.created_at ? new Date(check.created_at).toLocaleDateString('ru-RU') : '—'}</span>
                     </div>
@@ -646,9 +669,30 @@ interface CheckDetailViewProps {
 const CheckDetailView: React.FC<CheckDetailViewProps> = ({
   check, isAdmin, onBack, onStart, onComplete, onDelete, onConfirm, onSkip, onResetAsset, onMarkAllFound, onRefresh, onShowQr, onChangeAsset
 }) => {
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'pending' | 'found' | 'missing'>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get('search') || '');
+  const [filter, setFilter] = useState<'all' | 'pending' | 'found' | 'missing'>(
+    (searchParams.get('filter') as any) || 'all'
+  );
   const [autoRefresh, setAutoRefresh] = useState(true);
+
+  // Sync search + filter to URL
+  const updateUrl = useCallback((s: string, f: string) => {
+    const params = new URLSearchParams();
+    if (s) params.set('search', s);
+    if (f && f !== 'all') params.set('filter', f);
+    setSearchParams(params, { replace: true });
+  }, [setSearchParams]);
+
+  const handleSearchChange = (val: string) => {
+    setSearch(val);
+    updateUrl(val, filter);
+  };
+
+  const handleFilterChange = (f: 'all' | 'pending' | 'found' | 'missing') => {
+    setFilter(f);
+    updateUrl(search, f);
+  };
 
   const items = check.items || [];
   const filtered = items.filter(item => {
@@ -667,16 +711,20 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
   const missingCount = items.filter(i => i.result === 'missing').length;
   const progress = items.length > 0 ? ((foundCount + missingCount) / items.length * 100).toFixed(0) : '0';
 
-  // Автообновление при сканировании RFID
+  // Держим актуальный колбэк в ref, чтобы не пересоздавать таймер на каждый рендер
+  const onRefreshRef = useRef(onRefresh);
+  useEffect(() => { onRefreshRef.current = onRefresh; }, [onRefresh]);
+
+  // Автообновление при сканировании RFID (каждые 5 секунд)
   useEffect(() => {
     if (check.status !== 'in_progress' || !autoRefresh) return;
-    
+
     const interval = setInterval(() => {
-      onRefresh();
+      onRefreshRef.current();
     }, 5000); // Обновление каждые 5 секунд
-    
+
     return () => clearInterval(interval);
-  }, [check.status, autoRefresh, onRefresh]);
+  }, [check.status, autoRefresh]);
 
   return (
     <div className="space-y-4">
@@ -753,26 +801,26 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
           <div className="bg-gray-50 dark:bg-graphite-800/50 rounded-card-sm p-2.5 text-center">
             <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{check.total_checked}</p>
-            <p className="text-[10px] text-gray-500 dark:text-gray-400">Всего активов</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Всего активов</p>
           </div>
           <div className="bg-green-50 dark:bg-green-900/10 rounded-card-sm p-2.5 text-center">
             <p className="text-xl font-bold text-green-600 dark:text-green-400">{foundCount}</p>
-            <p className="text-[10px] text-gray-500 dark:text-gray-400">Найдено</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Найдено</p>
           </div>
           <div className="bg-red-50 dark:bg-red-900/10 rounded-card-sm p-2.5 text-center">
             <p className="text-xl font-bold text-red-600 dark:text-red-400">{missingCount}</p>
-            <p className="text-[10px] text-gray-500 dark:text-gray-400">Отсутствует</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Отсутствует</p>
           </div>
           <div className="bg-yellow-50 dark:bg-yellow-900/10 rounded-card-sm p-2.5 text-center">
             <p className="text-xl font-bold text-yellow-600 dark:text-yellow-400">{pendingCount}</p>
-            <p className="text-[10px] text-gray-500 dark:text-gray-400">Осталось</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Осталось</p>
           </div>
         </div>
 
         {/* Progress bar */}
         {check.status === 'in_progress' && (
           <div className="mb-3">
-            <div className="flex justify-between items-center text-[10px] text-gray-500 dark:text-gray-400 mb-1">
+            <div className="flex justify-between items-center text-xs text-gray-500 dark:text-gray-400 mb-1">
               <span>Прогресс проверки</span>
               <div className="flex items-center gap-2">
                 <span className="font-medium">{progress}%</span>
@@ -794,7 +842,7 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
         )}
 
         {/* Meta info */}
-        <div className="flex flex-wrap gap-3 text-[10px] text-gray-400 dark:text-gray-500">
+        <div className="flex flex-wrap gap-3 text-xs text-gray-400 dark:text-gray-500">
           <span>Создал: {check.creator_name || '—'}</span>
           <span>Дата: {check.check_date ? new Date(check.check_date).toLocaleDateString('ru-RU') : '—'}</span>
           {check.started_at && <span>Начата: {new Date(check.started_at).toLocaleString('ru-RU')}</span>}
@@ -822,7 +870,7 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
                 </div>
                 <button
                   onClick={() => setAutoRefresh(!autoRefresh)}
-                  className={`px-2 py-0.5 text-[10px] rounded transition ${
+                  className={`px-2 py-0.5 text-xs rounded transition ${
                     autoRefresh
                       ? 'bg-accent-400 text-graphite-900 font-medium'
                       : 'bg-gray-200 dark:bg-graphite-800 text-gray-600 dark:text-gray-400'
@@ -841,7 +889,7 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
               <input
                 type="text"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="Поиск по инв. номеру..."
                 className="search-input-modern"
               />
@@ -850,8 +898,8 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
               {(['all', 'pending', 'found', 'missing'] as const).map(f => (
                 <button
                   key={f}
-                  onClick={() => setFilter(f)}
-                  className={`px-2.5 py-1 text-[11px] rounded-card-sm transition ${
+                  onClick={() => handleFilterChange(f)}
+                  className={`px-2.5 py-1 text-xs rounded-card-sm transition ${
                     filter === f
                       ? 'bg-brand-500 text-white font-medium'
                       : 'bg-gray-100 dark:bg-graphite-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-graphite-700'
@@ -864,7 +912,7 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
             {pendingCount > 0 && check.status === 'in_progress' && (
               <button
                 onClick={() => onMarkAllFound(check.id)}
-                className="px-2.5 py-1 text-[11px] bg-green-600 text-white rounded-card-sm hover:bg-green-700 transition flex items-center gap-1 font-medium"
+                className="px-2.5 py-1 text-xs bg-green-600 text-white rounded-card-sm hover:bg-green-700 transition flex items-center gap-1 font-medium"
               >
                 <CheckCircle2 className="w-3 h-3" />
                 Подтвердить все ({pendingCount})
@@ -908,9 +956,9 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
                   {/* Asset info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-[10px] text-gray-500 dark:text-gray-400">{item.inventory_number}</span>
+                      <span className="font-mono text-xs text-gray-500 dark:text-gray-400">{item.inventory_number}</span>
                       <span className="font-medium text-sm text-gray-900 dark:text-gray-100 truncate">{item.asset_name}</span>
-                      <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium ${
+                      <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium ${
                         item.result === 'found'
                           ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
                           : item.result === 'missing'
@@ -920,7 +968,7 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
                         {item.result === 'found' ? 'Найден' : item.result === 'missing' ? 'Нет' : '—'}
                       </span>
                     </div>
-                    <div className="text-[10px] text-gray-400 dark:text-gray-500 flex flex-wrap gap-1.5 mt-0.5">
+                    <div className="text-xs text-gray-400 dark:text-gray-500 flex flex-wrap gap-1.5 mt-0.5">
                       {item.model && <span>{item.model}</span>}
                       {item.location && <span>📍 {item.location}</span>}
                       {item.responsible && <span>👤 {item.responsible}</span>}
@@ -936,28 +984,28 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
                           <>
                             <button
                               onClick={() => onConfirm(check.id, item.asset_id, true)}
-                              className="px-2 py-0.5 text-[10px] bg-green-600 text-white rounded hover:bg-green-700 transition flex items-center gap-0.5"
+                              className="px-2 py-0.5 text-xs bg-green-600 text-white rounded hover:bg-green-700 transition flex items-center gap-0.5"
                               title="Найден"
                             >
                               <Check className="w-3 h-3" /> Да
                             </button>
                             <button
                               onClick={() => onConfirm(check.id, item.asset_id, false)}
-                              className="px-2 py-0.5 text-[10px] bg-red-600 text-white rounded hover:bg-red-700 transition flex items-center gap-0.5"
+                              className="px-2 py-0.5 text-xs bg-red-600 text-white rounded hover:bg-red-700 transition flex items-center gap-0.5"
                               title="Отсутствует"
                             >
                               <X className="w-3 h-3" /> Нет
                             </button>
                             <button
                               onClick={() => onChangeAsset(item.asset_id, item.asset_name, item.inventory_number, item.location, item.responsible)}
-                              className="px-2 py-0.5 text-[10px] bg-blue-600 text-white rounded hover:bg-blue-700 transition flex items-center gap-0.5"
+                              className="px-2 py-0.5 text-xs bg-brand-500 text-white rounded-card-sm hover:bg-brand-600 transition flex items-center gap-0.5"
                               title="Изменить помещение и ответственного"
                             >
                               <Wrench className="w-3 h-3" /> Изм.
                             </button>
                             <button
                               onClick={() => onSkip(check.id, item.asset_id)}
-                              className="px-2 py-0.5 text-[10px] border border-gray-300 dark:border-graphite-700 text-gray-500 dark:text-gray-400 rounded hover:bg-gray-50 dark:hover:bg-graphite-800 transition"
+                              className="px-2 py-0.5 text-xs border border-gray-300 dark:border-graphite-700 text-gray-500 dark:text-gray-400 rounded hover:bg-gray-50 dark:hover:bg-graphite-800 transition"
                               title="Пропустить"
                             >
                               ⏭
@@ -965,14 +1013,14 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
                           </>
                         )}
                         {item.result !== 'pending' && (
-                          <span className="px-1.5 py-0.5 text-[10px] text-gray-500 dark:text-gray-400">
+                          <span className="px-1.5 py-0.5 text-xs text-gray-500 dark:text-gray-400">
                             {item.result === 'found' ? '✓' : '✗'}
                           </span>
                         )}
                         {isAdmin && item.result !== 'pending' && (
                           <button
                             onClick={() => onResetAsset(check.id, item.asset_id)}
-                            className="px-1.5 py-0.5 text-[10px] border border-gray-200 dark:border-graphite-700 text-gray-400 rounded hover:bg-gray-50 dark:hover:bg-graphite-800 transition"
+                            className="px-1.5 py-0.5 text-xs border border-gray-200 dark:border-graphite-700 text-gray-400 rounded hover:bg-gray-50 dark:hover:bg-graphite-800 transition"
                             title="Сбросить"
                           >
                             <RefreshCw className="w-3 h-3" />
@@ -983,7 +1031,7 @@ const CheckDetailView: React.FC<CheckDetailViewProps> = ({
                     {check.status === 'completed' && isAdmin && (
                       <button
                         onClick={() => onResetAsset(check.id, item.asset_id)}
-                        className="px-1.5 py-0.5 text-[10px] border border-gray-200 dark:border-graphite-700 text-gray-400 rounded hover:bg-gray-50 dark:hover:bg-graphite-800 transition"
+                        className="px-1.5 py-0.5 text-xs border border-gray-200 dark:border-graphite-700 text-gray-400 rounded hover:bg-gray-50 dark:hover:bg-graphite-800 transition"
                         title="Сбросить"
                       >
                         <RefreshCw className="w-3 h-3" />
@@ -1262,7 +1310,7 @@ const CreateCheckModal: React.FC<CreateCheckModalProps> = ({ onClose, onCreated 
           <button
             onClick={handleSubmit}
             disabled={submitting}
-            className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition disabled:opacity-50"
+            className="flex-1 px-4 py-2 text-sm bg-brand-500 text-white rounded-card-sm hover:bg-brand-600 transition disabled:opacity-50"
           >
             {submitting ? 'Создание...' : 'Создать'}
           </button>
@@ -1282,18 +1330,38 @@ interface QrModalProps {
 const QrModal: React.FC<QrModalProps> = ({ check, onClose }) => {
   const [qrText, setQrText] = useState('');
   const [qrUrl, setQrUrl] = useState('');
+  const [qrImageUrl, setQrImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/inventory-checks/${check.id}/qr-text`)
-      .then(res => res.json())
-      .then(data => {
-        setQrText(data.qr_text || '');
-        setQrUrl(data.qr_url || '');
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
+    let objectUrl: string | null = null;
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const [textRes, imageRes] = await Promise.all([
+          api.get(`/inventory-checks/${check.id}/qr-text`),
+          api.get(`/inventory-checks/${check.id}/qr-image`, { responseType: 'blob' }),
+        ]);
+        if (cancelled) return;
+        setQrText(textRes.data.qr_text || '');
+        setQrUrl(textRes.data.qr_url || '');
+        objectUrl = URL.createObjectURL(imageRes.data as Blob);
+        setQrImageUrl(objectUrl);
+      } catch (err) {
+        console.error('Ошибка загрузки QR-кода:', err);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    load();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
   }, [check.id]);
 
   const handleCopy = () => {
@@ -1304,11 +1372,11 @@ const QrModal: React.FC<QrModalProps> = ({ check, onClose }) => {
   };
 
   const handleDownloadQr = () => {
-    const token = localStorage.getItem('token');
+    // Скачиваем уже загруженный blob — токен не попадает в URL
+    if (!qrImageUrl) return;
     const link = document.createElement('a');
-    link.href = `/api/inventory-checks/${check.id}/qr-image${token ? `?token=${token}` : ''}`;
+    link.href = qrImageUrl;
     link.download = `inventory_${check.id}_qr.png`;
-    link.target = '_blank';
     link.click();
   };
 
@@ -1332,19 +1400,18 @@ const QrModal: React.FC<QrModalProps> = ({ check, onClose }) => {
             {/* QR preview */}
             <div className="flex justify-center">
               <div className="w-48 h-48 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-center border-2 border-dashed border-gray-300 dark:border-gray-600">
-                <img
-                  src={`/api/inventory-checks/${check.id}/qr-image`}
-                  alt="QR Code"
-                  className="w-44 h-44 rounded"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = 'none';
-                    (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-                  }}
-                />
-                <div className="hidden text-center text-gray-400 text-xs p-4">
-                  <QrCode className="w-8 h-8 mx-auto mb-1" />
-                  QR-код недоступен
-                </div>
+                {qrImageUrl ? (
+                  <img
+                    src={qrImageUrl}
+                    alt="QR Code"
+                    className="w-44 h-44 rounded"
+                  />
+                ) : (
+                  <div className="text-center text-gray-400 text-xs p-4">
+                    <QrCode className="w-8 h-8 mx-auto mb-1" />
+                    QR-код недоступен
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1368,7 +1435,7 @@ const QrModal: React.FC<QrModalProps> = ({ check, onClose }) => {
                 />
                 <button
                   onClick={handleCopy}
-                  className="px-3 py-2 text-xs bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+                  className="px-3 py-2 text-xs bg-brand-500 text-white rounded-card-sm hover:bg-brand-600 transition"
                 >
                   {copied ? '✓' : 'Копировать'}
                 </button>

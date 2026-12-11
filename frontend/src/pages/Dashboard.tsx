@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import ErrorState from '../components/common/ErrorState';
 import {
   ClipboardCheck, CheckCircle2, Clock, Loader2, Wrench, TrendingUp,
   Package, Building2, AlertTriangle, ArrowRight,
@@ -63,6 +64,7 @@ const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [stats, setStats] = useState<Stats>({
     total: 0, active: 0, maintenance: 0, written_off: 0, rooms: 0, errors: 0,
   });
@@ -73,6 +75,7 @@ const Dashboard: React.FC = () => {
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
+      setError(null);
       
       const statsResponse = await fetch('/api/reports/inventory-report', {
         headers: {
@@ -81,18 +84,20 @@ const Dashboard: React.FC = () => {
         },
       });
       
-      if (statsResponse.ok) {
-        const statsData = await statsResponse.json();
-        if (statsData.summary) {
-          setStats({
-            total: statsData.summary.total_count || 0,
-            active: (statsData.status_breakdown?.find((s: any) => s.status === 'active')?.count) || 0,
-            maintenance: statsData.summary.needs_repair_count || 0,
-            written_off: (statsData.status_breakdown?.find((s: any) => s.status === 'written_off')?.count) || 0,
-            rooms: statsData.rooms_count || 0,
-            errors: statsData.errors_count || 0,
-          });
-        }
+      if (!statsResponse.ok) {
+        throw new Error(`HTTP ${statsResponse.status}`);
+      }
+      
+      const statsData = await statsResponse.json();
+      if (statsData.summary) {
+        setStats({
+          total: statsData.summary.total_count || 0,
+          active: (statsData.status_breakdown?.find((s: any) => s.status === 'active')?.count) || 0,
+          maintenance: statsData.summary.needs_repair_count || 0,
+          written_off: (statsData.status_breakdown?.find((s: any) => s.status === 'written_off')?.count) || 0,
+          rooms: statsData.rooms_count || 0,
+          errors: statsData.errors_count || 0,
+        });
       }
 
       setInventoryLoading(true);
@@ -114,10 +119,11 @@ const Dashboard: React.FC = () => {
           setRepairStats(repairData);
         }
       } catch {
-        // Repair stats not available
+        // Repair stats not available — не критично, скрываем блок
       }
-    } catch {
-      // Silent fail
+    } catch (err) {
+      console.error('Dashboard fetch error:', err);
+      setError('Не удалось загрузить данные дашборда');
     } finally {
       setLoading(false);
     }
@@ -143,6 +149,7 @@ const Dashboard: React.FC = () => {
       color: 'text-brand-600 dark:text-brand-400',
       bg: 'bg-brand-50 dark:bg-brand-900/20',
       sub: `${stats.active} активных`,
+      to: '/assets',
     },
     {
       label: 'Помещений',
@@ -151,6 +158,7 @@ const Dashboard: React.FC = () => {
       color: 'text-accent-600 dark:text-accent-400',
       bg: 'bg-accent-50 dark:bg-accent-900/20',
       sub: 'Площадки',
+      to: '/admin',
     },
     {
       label: 'На ремонте',
@@ -159,6 +167,7 @@ const Dashboard: React.FC = () => {
       color: 'text-yellow-600 dark:text-yellow-400',
       bg: 'bg-yellow-50 dark:bg-yellow-900/20',
       sub: 'Требуют внимания',
+      to: '/repairs',
     },
     {
       label: 'Ошибки',
@@ -167,6 +176,7 @@ const Dashboard: React.FC = () => {
       color: stats.errors > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-400 dark:text-gray-500',
       bg: stats.errors > 0 ? 'bg-red-50 dark:bg-red-900/20' : 'bg-gray-50 dark:bg-gray-800/50',
       sub: stats.errors > 0 ? 'Требуют проверки' : 'Всё в порядке',
+      to: '/audit',
     },
   ];
 
@@ -179,6 +189,8 @@ const Dashboard: React.FC = () => {
             <p className="text-gray-500 dark:text-gray-400 text-sm">Загрузка данных...</p>
           </div>
         </div>
+      ) : error ? (
+        <ErrorState message={error} onRetry={fetchData} />
       ) : (
         <main className="px-4 sm:px-6 lg:px-8 py-6 max-w-7xl mx-auto">
           {/* Header */}
@@ -188,17 +200,24 @@ const Dashboard: React.FC = () => {
           </div>
 
           {/* Summary widgets */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
             {summaryWidgets.map((w) => (
-              <div key={w.label} className="widget-summary">
+              <button
+                key={w.label}
+                type="button"
+                onClick={() => navigate(w.to)}
+                title={`Перейти: ${w.label}`}
+                className="widget-summary w-full text-left hover:border-brand-200 dark:hover:border-brand-700 hover:shadow-card-hover active:scale-[0.98] transition-all cursor-pointer"
+              >
                 <div className={`p-2.5 rounded-card-sm ${w.bg}`}>
                   <span className={w.color}>{w.icon}</span>
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-lg font-bold text-gray-900 dark:text-gray-100 truncate">{w.value}</p>
                   <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{w.label}</p>
+                  {w.sub && <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{w.sub}</p>}
                 </div>
-              </div>
+              </button>
             ))}
           </div>
 
@@ -236,7 +255,7 @@ const Dashboard: React.FC = () => {
                 <div className="bg-gray-50 dark:bg-graphite-800/50 rounded-card-sm p-2.5 text-center">
                   <div className="flex items-center justify-center gap-1 mb-0.5">
                     <Clock className="w-3.5 h-3.5 text-gray-400" />
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400">Начата</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">Начата</span>
                   </div>
                   <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                     {activeInventory.started_at ? new Date(activeInventory.started_at).toLocaleDateString('ru-RU') : '—'}
@@ -245,21 +264,21 @@ const Dashboard: React.FC = () => {
                 <div className="bg-gray-50 dark:bg-graphite-800/50 rounded-card-sm p-2.5 text-center">
                   <div className="flex items-center justify-center gap-1 mb-0.5">
                     <Package className="w-3.5 h-3.5 text-gray-400" />
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400">Всего</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">Всего</span>
                   </div>
                   <p className="text-lg font-bold text-gray-900 dark:text-gray-100">{activeInventory.total_checked}</p>
                 </div>
                 <div className="bg-green-50 dark:bg-green-900/10 rounded-card-sm p-2.5 text-center">
                   <div className="flex items-center justify-center gap-1 mb-0.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400">Найдено</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">Найдено</span>
                   </div>
                   <p className="text-lg font-bold text-green-600 dark:text-green-400">{activeInventory.found}</p>
                 </div>
                 <div className="bg-red-50 dark:bg-red-900/10 rounded-card-sm p-2.5 text-center">
                   <div className="flex items-center justify-center gap-1 mb-0.5">
                     <AlertTriangle className="w-3.5 h-3.5 text-red-500" />
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400">Отсутствует</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">Отсутствует</span>
                   </div>
                   <p className="text-lg font-bold text-red-600 dark:text-red-400">{activeInventory.missing}</p>
                 </div>
@@ -313,7 +332,7 @@ const Dashboard: React.FC = () => {
                           <span className="font-mono text-gray-500 dark:text-gray-400">{item.inventory_number}</span>
                           <span className="ml-1.5 font-medium text-gray-800 dark:text-gray-200 truncate">{item.asset_name}</span>
                         </div>
-                        {item.location && <span className="text-gray-400 text-[10px]">📍 {item.location}</span>}
+                        {item.location && <span className="text-gray-400 text-xs">📍 {item.location}</span>}
                       </div>
                     ))}
                   </div>
@@ -372,19 +391,19 @@ const Dashboard: React.FC = () => {
                 <div className="grid grid-cols-2 gap-3 mb-3">
                   <div className="bg-brand-50 dark:bg-brand-900/20 rounded-card-sm p-3">
                     <div className="text-xl font-bold text-brand-600 dark:text-brand-400">{repairStats.total_repairs}</div>
-                    <div className="text-[11px] text-gray-500 dark:text-gray-400">Всего заявок</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">Всего заявок</div>
                   </div>
                   <div className="bg-accent-50 dark:bg-accent-900/20 rounded-card-sm p-3">
                     <div className="text-xl font-bold text-accent-600 dark:text-accent-400">{repairStats.in_progress}</div>
-                    <div className="text-[11px] text-gray-500 dark:text-gray-400">В работе</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">В работе</div>
                   </div>
                   <div className="bg-green-50 dark:bg-green-900/20 rounded-card-sm p-3">
                     <div className="text-xl font-bold text-green-600 dark:text-green-400">{repairStats.completed}</div>
-                    <div className="text-[11px] text-gray-500 dark:text-gray-400">Завершено</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">Завершено</div>
                   </div>
                   <div className="bg-yellow-50 dark:bg-yellow-900/20 rounded-card-sm p-3">
                     <div className="text-xl font-bold text-yellow-600 dark:text-yellow-400">{repairStats.active_repair_assets}</div>
-                    <div className="text-[11px] text-gray-500 dark:text-gray-400">В ремонте</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">В ремонте</div>
                   </div>
                 </div>
                 <div className="flex justify-between items-center text-xs pt-2 border-t border-gray-100 dark:border-graphite-800">
@@ -425,7 +444,7 @@ const Dashboard: React.FC = () => {
                           <div className="flex-1 min-w-0">
                             <div className="flex justify-between items-center mb-0.5">
                               <span className="text-xs font-medium text-gray-700 dark:text-gray-300 truncate">{item.type}</span>
-                              <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400 ml-1">{item.count}</span>
+                              <span className="text-xs font-bold text-gray-500 dark:text-gray-400 ml-1">{item.count}</span>
                             </div>
                             <div className="progress-bar-modern">
                               <div

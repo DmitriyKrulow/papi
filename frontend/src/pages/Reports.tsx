@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../hooks/useAuth';
+import { useConfirm } from '../hooks/useConfirm';
 
 /* ============ Types ============ */
 
@@ -164,6 +165,7 @@ const getActionsForCategory = (category: string, isAdmin: boolean): ActionButton
 const Reports: React.FC = () => {
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
+  const { confirm, confirmModal } = useConfirm();
   const [recommendations, setRecommendations] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [loadingTrain, setLoadingTrain] = useState(false);
@@ -182,8 +184,11 @@ const Reports: React.FC = () => {
         setRecommendations(data);
         // Разворачиваем первую категорию по умолчанию
         if (data.recommendations?.length > 0) {
-          const cats = [...new Set(data.recommendations.map((r: Recommendation) => r.category))];
-          setExpandedCategories({ [cats[0]]: true });
+          const cats: string[] = [...new Set<string>((data.recommendations as Recommendation[]).map((r) => r.category))];
+          const firstCategory = cats[0];
+          if (firstCategory) {
+            setExpandedCategories({ [firstCategory]: true });
+          }
         }
       } else {
         const err = await res.json();
@@ -197,7 +202,11 @@ const Reports: React.FC = () => {
   }, []);
 
   const handleTrain = async () => {
-    if (!confirm('Переобучить ML-модели?')) return;
+    if (!(await confirm({
+      title: 'Переобучить ML-модели?',
+      message: 'Это может занять время.',
+      confirmText: 'Переобучить',
+    }))) return;
     setLoadingTrain(true);
     try {
       const token = localStorage.getItem('token');
@@ -332,6 +341,7 @@ const Reports: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
+      {confirmModal}
       {/* Header */}
       <div className="flex flex-wrap justify-between items-center gap-4">
         <div>
@@ -355,7 +365,7 @@ const Reports: React.FC = () => {
           </button>
           <button
             onClick={fetchRecommendations}
-            className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition"
+            className="px-4 py-2 bg-brand-500 text-white text-sm rounded-card-sm hover:bg-brand-600 transition"
           >
             <RefreshCw className="w-4 h-4 inline mr-1" />
             Обновить

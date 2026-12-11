@@ -2,6 +2,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { useConfirm } from '../hooks/useConfirm';
+import Modal from '../components/common/Modal';
 import type { Department, Employee } from '../types';
 import HttpSettingsPage from './HttpSettings';
 import RfidKeysPage from './RfidKeysPage';
@@ -154,6 +156,7 @@ const navSections: NavSection[] = [
 
 const AdminPanel: React.FC = () => {
   const navigate = useNavigate();
+  const { confirm, confirmModal } = useConfirm();
   const [activeTab, setActiveTab] = useState<TabId>('users');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [users, setUsers] = useState<User[]>([]);
@@ -313,12 +316,12 @@ const AdminPanel: React.FC = () => {
       const response = await fetch('/api/admin/placements/tree', {
         headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
       });
-      if (response.ok) {
-        const data = await response.json();
-        setDeptTree(data);
-      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      setDeptTree(data);
     } catch (err) {
       console.error(err);
+      toast.error('Не удалось загрузить структуру подразделений');
     } finally {
       setDeptLoading(false);
     }
@@ -330,12 +333,12 @@ const AdminPanel: React.FC = () => {
       const response = await fetch('/api/admin/placements/options', {
         headers: { 'Authorization': `Bearer ${token}` },
       });
-      if (response.ok) {
-        const data = await response.json();
-        console.log('Dept options loaded:', data.length);
-      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      console.log('Dept options loaded:', data.length);
     } catch (err) {
       console.error(err);
+      toast.error('Не удалось загрузить список подразделений');
     }
   };
 
@@ -349,12 +352,12 @@ const AdminPanel: React.FC = () => {
       const response = await fetch(url.toString(), {
         headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
       });
-      if (response.ok) {
-        const data = await response.json();
-        setEmployees(data.items || []);
-      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      setEmployees(data.items || []);
     } catch (err) {
       console.error(err);
+      toast.error('Не удалось загрузить сотрудников');
     } finally {
       setEmpLoading(false);
     }
@@ -366,12 +369,12 @@ const AdminPanel: React.FC = () => {
       const response = await fetch('/api/admin/employees/options', {
         headers: { 'Authorization': `Bearer ${token}` },
       });
-      if (response.ok) {
-        const data = await response.json();
-        console.log('Emp options loaded:', data.length);
-      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      console.log('Emp options loaded:', data.length);
     } catch (err) {
       console.error(err);
+      toast.error('Не удалось загрузить список сотрудников');
     }
   };
 
@@ -532,7 +535,12 @@ const AdminPanel: React.FC = () => {
   };
 
   const handleDeleteUser = async (userId: number) => {
-    if (!window.confirm('Вы уверены, что хотите удалить этого пользователя?')) {
+    if (!(await confirm({
+      title: 'Удалить пользователя?',
+      message: 'Вы уверены, что хотите удалить этого пользователя?',
+      confirmText: 'Удалить',
+      confirmVariant: 'danger',
+    }))) {
       return;
     }
 
@@ -756,7 +764,7 @@ const AdminPanel: React.FC = () => {
   };
 
   const handleDeleteDepartment = async (id: number) => {
-    if (!window.confirm('Удалить подразделение?')) return;
+    if (!(await confirm({ title: 'Удалить подразделение?', message: 'Действие необратимо.', confirmText: 'Удалить', confirmVariant: 'danger' }))) return;
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(`/api/admin/placements/${id}`, {
@@ -840,7 +848,7 @@ const AdminPanel: React.FC = () => {
   };
 
   const handleDeleteRoom = async (roomId: number) => {
-    if (!window.confirm('Удалить кабинет?')) return;
+    if (!(await confirm({ title: 'Удалить кабинет?', message: 'Действие необратимо.', confirmText: 'Удалить', confirmVariant: 'danger' }))) return;
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(`/api/admin/placements/rooms/${roomId}`, {
@@ -916,7 +924,7 @@ const AdminPanel: React.FC = () => {
     } else {
       message = `Вы уверены, что хотите конвертировать '${room.name}' в склад?\n\nБудет автоматически создана структура: 5 стеллажей × 5 полок × 10 ячеек (250 ячеек). Активы из помещения будут перемещены в ячейки.`;
     }
-    if (!confirm(message)) return;
+    if (!(await confirm({ title: 'Изменить тип помещения?', message: message.replace(/\n+/g, ' '), confirmText: 'Продолжить' }))) return;
     
     try {
       const token = localStorage.getItem('token');
@@ -1029,7 +1037,7 @@ const AdminPanel: React.FC = () => {
   };
 
   const handleDeleteEmployee = async (id: number) => {
-    if (!window.confirm('Удалить сотрудника?')) return;
+    if (!(await confirm({ title: 'Удалить сотрудника?', message: 'Действие необратимо.', confirmText: 'Удалить', confirmVariant: 'danger' }))) return;
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(`/api/admin/employees/${id}/`, {
@@ -1049,6 +1057,7 @@ const AdminPanel: React.FC = () => {
 
   return (
     <div className="min-h-screen flex bg-gray-50 dark:bg-graphite-950">
+      {confirmModal}
       {sidebarOpen && (
         <div className="fixed inset-0 bg-black/50 z-20 lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
@@ -1214,7 +1223,7 @@ const AdminPanel: React.FC = () => {
                       </label>
                     </div>
                     <div className="flex gap-2 mt-3">
-                      <button onClick={handleEditUser} className="bg-blue-600 text-white px-4 py-1.5 rounded text-sm hover:bg-blue-700 transition">Сохранить</button>
+                      <button onClick={handleEditUser} className="bg-brand-500 text-white px-4 py-1.5 rounded-card-sm text-sm hover:bg-brand-600 transition">Сохранить</button>
                       <button onClick={() => { setShowUserForm(false); setEditingUser(null); }} className="bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 px-4 py-1.5 rounded text-sm hover:bg-gray-400 dark:hover:bg-gray-500 transition">Отмена</button>
                     </div>
                   </>
@@ -1315,7 +1324,7 @@ const AdminPanel: React.FC = () => {
                       <input type="text" placeholder="Местоположение" value={deptFormData.location} onChange={(e) => setDeptFormData({...deptFormData, location: e.target.value})} className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100" />
                     </div>
                     <div className="flex gap-2 mt-3">
-                      <button onClick={editingDept ? handleUpdateDepartment : handleCreateDepartment} className="bg-blue-600 text-white px-4 py-1.5 rounded text-sm hover:bg-blue-700 transition">{editingDept ? 'Сохранить' : 'Создать'}</button>
+                      <button onClick={editingDept ? handleUpdateDepartment : handleCreateDepartment} className="bg-brand-500 text-white px-4 py-1.5 rounded-card-sm text-sm hover:bg-brand-600 transition">{editingDept ? 'Сохранить' : 'Создать'}</button>
                       <button onClick={() => { setShowDeptForm(false); setEditingDept(null); }} className="bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 px-4 py-1.5 rounded text-sm hover:bg-gray-400 dark:hover:bg-gray-500 transition">Отмена</button>
                     </div>
                   </div>
@@ -1401,7 +1410,7 @@ const AdminPanel: React.FC = () => {
                                     </div>
                                   </div>
                                   <div className="flex gap-2">
-                                    <button onClick={handleCreateRoom} className="bg-blue-600 text-white px-4 py-1.5 rounded text-sm hover:bg-blue-700 transition">Добавить</button>
+                                    <button onClick={handleCreateRoom} className="bg-brand-500 text-white px-4 py-1.5 rounded-card-sm text-sm hover:bg-brand-600 transition">Добавить</button>
                                     <button onClick={() => { setShowRoomForm(false); setEditingRoom(null); setRoomDeptId(null); setRoomFormData({ name: '', floor: '', building: '' }); }} className="bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 px-4 py-1.5 rounded text-sm hover:bg-gray-400 dark:hover:bg-gray-500 transition">Отмена</button>
                                   </div>
                                 </div>
@@ -1422,7 +1431,7 @@ const AdminPanel: React.FC = () => {
                                     </div>
                                   </div>
                                   <div className="flex gap-2">
-                                    <button onClick={handleUpdateRoom} className="bg-blue-600 text-white px-4 py-1.5 rounded text-sm hover:bg-blue-700 transition">Сохранить</button>
+                                    <button onClick={handleUpdateRoom} className="bg-brand-500 text-white px-4 py-1.5 rounded-card-sm text-sm hover:bg-brand-600 transition">Сохранить</button>
                                     <button onClick={() => { setShowRoomForm(false); setEditingRoom(null); setRoomDeptId(null); setRoomFormData({ name: '', floor: '', building: '' }); }} className="bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 px-4 py-1.5 rounded text-sm hover:bg-gray-400 dark:hover:bg-gray-500 transition">Отмена</button>
                                   </div>
                                 </div>
@@ -1529,7 +1538,7 @@ const AdminPanel: React.FC = () => {
                       <input type="text" placeholder="ID для MAX (уведомления)" value={empFormData.max_user_id} onChange={(e) => setEmpFormData({...empFormData, max_user_id: e.target.value})} className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100" />
                     </div>
                     <div className="flex gap-2 mt-3">
-                      <button onClick={editingEmp ? handleUpdateEmployee : handleCreateEmployee} className="bg-blue-600 text-white px-4 py-1.5 rounded text-sm hover:bg-blue-700 transition">{editingEmp ? 'Сохранить' : 'Создать'}</button>
+                      <button onClick={editingEmp ? handleUpdateEmployee : handleCreateEmployee} className="bg-brand-500 text-white px-4 py-1.5 rounded-card-sm text-sm hover:bg-brand-600 transition">{editingEmp ? 'Сохранить' : 'Создать'}</button>
                       <button onClick={() => { setShowEmpForm(false); setEditingEmp(null); }} className="bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 px-4 py-1.5 rounded text-sm hover:bg-gray-400 dark:hover:bg-gray-500 transition">Отмена</button>
                     </div>
                   </div>
@@ -1605,7 +1614,7 @@ const AdminPanel: React.FC = () => {
                   <button
                     onClick={fetchPasswordRequests}
                     disabled={requestsLoading}
-                    className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition text-sm disabled:opacity-50"
+                    className="bg-brand-500 text-white px-4 py-2 rounded-card-sm hover:bg-brand-600 transition text-sm disabled:opacity-50"
                   >
                     {requestsLoading ? 'Загрузка...' : '🔄 Обновить'}
                   </button>
@@ -1834,7 +1843,7 @@ const AdminPanel: React.FC = () => {
                   <button
                     onClick={handleSaveNotifSettings}
                     disabled={notifSaving}
-                    className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition disabled:opacity-50"
+                    className="bg-brand-500 text-white px-4 py-2 rounded-card-sm hover:bg-brand-600 transition disabled:opacity-50"
                   >
                     {notifSaving ? 'Сохранение...' : '💾 Сохранить настройки'}
                   </button>
@@ -1931,14 +1940,15 @@ const AdminPanel: React.FC = () => {
               </ul>
             </div>
             
-              {moveRoomModal.open && moveRoomModal.room && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-                  <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
-                    <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">
-                      🚚 Переместить кабинет {moveRoomModal.room.name}
-                    </h3>
+              <Modal
+                isOpen={moveRoomModal.open && !!moveRoomModal.room}
+                onClose={() => { setMoveRoomModal({open: false, room: null, deptId: 0}); setMoveTargetDept(null); }}
+                title="🚚 Переместить кабинет"
+              >
+                {moveRoomModal.room && (
+                  <>
                     <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                      Выберите подразделение, куда переместить кабинет:
+                      Переместить кабинет {moveRoomModal.room.name}:
                     </p>
                     <select
                       value={moveTargetDept || ''}
@@ -1965,9 +1975,9 @@ const AdminPanel: React.FC = () => {
                         Отмена
                       </button>
                     </div>
-                  </div>
-                </div>
-              )}
+                  </>
+                )}
+              </Modal>
             </>
           )}
 

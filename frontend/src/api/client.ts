@@ -66,6 +66,18 @@ api.interceptors.response.use(
 
 export const API_BASE = '/api';
 
+// Безопасная сборка query-строки из параметров запроса (значения приводятся к строкам)
+function buildQuery(params?: Record<string, unknown>): string {
+  if (!params) return '';
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null) {
+      search.append(key, String(value));
+    }
+  }
+  return search.toString();
+}
+
 export const apiClient = {
   // Аутентификация
   auth: {
@@ -134,8 +146,7 @@ export const apiClient = {
   // Размещения (подразделения)
   placements: {
     list: (params?: Record<string, unknown>) => {
-      const query = new URLSearchParams(params as unknown as string[]).toString();
-      return api.get(`/admin/placements/?${query}`);
+      return api.get(`/admin/placements/?${buildQuery(params)}`);
     },
     get: (id: number) => api.get(`/admin/placements/${id}/`),
     create: (data: Record<string, unknown>) => api.post('/admin/placements/', data),
@@ -154,8 +165,7 @@ export const apiClient = {
   // Сотрудники
   employees: {
     list: (params?: Record<string, unknown>) => {
-      const query = new URLSearchParams(params as unknown as string[]).toString();
-      return api.get(`/admin/employees/?${query}`);
+      return api.get(`/admin/employees/?${buildQuery(params)}`);
     },
     get: (id: number) => api.get(`/admin/employees/${id}/`),
     create: (data: Record<string, unknown>) => api.post('/admin/employees/', data),
@@ -167,19 +177,16 @@ export const apiClient = {
   // Размещение активов
   placementAssignments: {
     list: (params?: Record<string, unknown>) => {
-      const query = new URLSearchParams(params as unknown as string[]).toString();
-      return api.get(`/admin/placement-assignments/?${query}`);
+      return api.get(`/admin/placement-assignments/?${buildQuery(params)}`);
     },
     create: (data: Record<string, unknown>) => api.post('/admin/placement-assignments/', data),
     update: (id: number, data: Record<string, unknown>) => api.put(`/admin/placement-assignments/${id}/`, data),
     delete: (id: number) => api.delete(`/admin/placement-assignments/${id}/`),
     departments: (params?: Record<string, unknown>) => {
-      const query = new URLSearchParams(params as unknown as string[]).toString();
-      return api.get(`/admin/placement-assignments/departments?${query}`);
+      return api.get(`/admin/placement-assignments/departments?${buildQuery(params)}`);
     },
     employees: (params?: Record<string, unknown>) => {
-      const query = new URLSearchParams(params as unknown as string[]).toString();
-      return api.get(`/admin/placement-assignments/employees?${query}`);
+      return api.get(`/admin/placement-assignments/employees?${buildQuery(params)}`);
     },
   },
   

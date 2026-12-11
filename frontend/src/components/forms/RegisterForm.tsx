@@ -155,7 +155,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onSubmit, loading = false }
       <button
         type="submit"
         disabled={loading}
-        className="w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 transition-colors"
+        className="w-full px-4 py-2 bg-brand-500 text-white rounded-card-sm hover:bg-brand-600 disabled:opacity-50 transition-colors"
       >
         {loading ? 'Регистрация...' : 'Зарегистрироваться'}
       </button>

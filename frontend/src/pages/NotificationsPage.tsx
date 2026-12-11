@@ -158,7 +158,7 @@ const NotificationsPage: React.FC = () => {
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
           <div className="card-modern p-5">
             <div className="flex items-center gap-2 mb-1">
               <Bell className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -315,7 +315,7 @@ const NotificationsPage: React.FC = () => {
                         </div>
                         {/* Footer */}
                         <div className="flex items-center gap-2 mt-2">
-                          <span className={`inline-block px-2 py-0.5 text-[10px] font-medium rounded ${colors.bg} ${colors.text}`}>
+                          <span className={`inline-block px-2 py-0.5 text-xs font-medium rounded ${colors.bg} ${colors.text}`}>
                             {notif.type_label}
                           </span>
                           <div className="flex items-center gap-1 text-xs text-gray-400 dark:text-gray-500">

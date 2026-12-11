@@ -22,6 +22,9 @@ class PasswordHash:
     
     def __post_init__(self) -> None:
         """????????? ??????? ????"""
+        # Пустой хэш (маркер '$$') не подлежит валидации
+        if self.hash_value in ('', '$$'):
+            return
         parts = self.hash_value.split('$')
         if len(parts) != 3:
             raise ValueError("Invalid hash format. Expected: salt$iterations$hash")

@@ -7,6 +7,7 @@ import type { Asset, AssetTypeConfig } from '../types';
 import { formatMoney } from '../utils/helpers';
 import toast from 'react-hot-toast';
 import { UserRole } from '../domain/roles';
+import { useConfirm } from '../hooks/useConfirm';
 import AssetModal from '../components/assets/AssetModal';
 import AddAssetForm from '../components/assets/AddAssetForm';
 import EditAssetForm from '../components/assets/EditAssetForm';
@@ -40,6 +41,7 @@ const DEFAULT_PAGE_SIZE = 25;
 
 const Assets: React.FC = () => {
   const navigate = useNavigate();
+  const { confirm, confirmModal } = useConfirm();
   const [assets, setAssets] = useState<Asset[]>([]);
   const [totalAssets, setTotalAssets] = useState(0);
   const [loading, setLoading] = useState<boolean>(true);
@@ -80,7 +82,7 @@ const Assets: React.FC = () => {
   const [departmentSearch, setDepartmentSearch] = useState('');
   const [deptDropdownOpen, setDeptDropdownOpen] = useState(false);
   const [activeInventory, setActiveInventory] = useState<any>(null);
-  const [searchParams] = useSearchParams();
+  const [, setSearchParams] = useSearchParams();
 
   // Состояние для раскрытия строк и отображения единиц актива
   const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
@@ -199,22 +201,67 @@ const Assets: React.FC = () => {
     searchFocusedRef.current = true;
   }, []);
 
-  // Применяем фильтры, переданные через URL (переход из вкладки «Положенность»)
+  // Гидратация фильтров и пагинации из URL при открытии страницы
+  // (позволяет делиться ссылками и сохранять состояние при перезагрузке,
+  //  а также принимать фильтры из вкладки «Положенность»)
   useEffect(() => {
-    const urlAssetType = searchParams.get('asset_type');
-    const urlExpired = searchParams.get('expired') === 'true';
-    if (urlAssetType) {
-      setFilterAssetType(urlAssetType);
-      setCurrentPage(1);
+    const p = new URLSearchParams(window.location.search);
+    const flag = (k: string) => p.get(k) === 'true';
+    const search = p.get('search');
+    if (search) { setSearchTerm(search); setDebouncedSearchTerm(search); }
+    if (p.get('status')) setFilterStatus(p.get('status')!);
+    if (p.get('asset_type')) setFilterAssetType(p.get('asset_type')!);
+    if (flag('expired')) setFilterExpired(true);
+    if (p.get('department')) setFilterDepartment(p.get('department')!);
+    if (p.get('location')) setFilterLocation(p.get('location')!);
+    if (p.get('employee')) setFilterEmployee(p.get('employee')!);
+    if (flag('empty_department')) setEmptyDepartment(true);
+    if (flag('empty_location')) setEmptyLocation(true);
+    if (flag('empty_responsible')) setEmptyResponsible(true);
+    if (flag('empty_serial_number')) setEmptySerialNumber(true);
+    if (flag('empty_model')) setEmptyModel(true);
+    if (flag('empty_purchase_date')) setEmptyPurchaseDate(true);
+    if (flag('empty_warranty_expiry')) setEmptyWarrantyExpiry(true);
+    const page = parseInt(p.get('page') || '1', 10);
+    if (!Number.isNaN(page) && page > 1) setCurrentPage(page);
+    const size = parseInt(p.get('page_size') || '', 10);
+    if (PAGE_SIZES.includes(size)) setPageSize(size);
+    const sortBy = p.get('sort_by');
+    const sortDir = p.get('sort_dir');
+    if (sortBy && (sortDir === 'asc' || sortDir === 'desc')) {
+      setSortConfig({ column: sortBy as SortColumn, direction: sortDir });
     }
-    if (urlExpired) {
-      setFilterExpired(true);
-      setCurrentPage(1);
+    if (p.toString()) setFiltersExpanded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Синхронизация фильтров и пагинации в URL (replace — без засорения истории)
+  const urlSyncInitRef = useRef(false);
+  useEffect(() => {
+    if (!urlSyncInitRef.current) { urlSyncInitRef.current = true; return; }
+    const params = new URLSearchParams();
+    if (debouncedSearchTerm) params.set('search', debouncedSearchTerm);
+    if (filterStatus) params.set('status', filterStatus);
+    if (filterAssetType) params.set('asset_type', filterAssetType);
+    if (filterExpired) params.set('expired', 'true');
+    if (filterDepartment) params.set('department', filterDepartment);
+    if (filterLocation) params.set('location', filterLocation);
+    if (filterEmployee) params.set('employee', filterEmployee);
+    if (emptyDepartment) params.set('empty_department', 'true');
+    if (emptyLocation) params.set('empty_location', 'true');
+    if (emptyResponsible) params.set('empty_responsible', 'true');
+    if (emptySerialNumber) params.set('empty_serial_number', 'true');
+    if (emptyModel) params.set('empty_model', 'true');
+    if (emptyPurchaseDate) params.set('empty_purchase_date', 'true');
+    if (emptyWarrantyExpiry) params.set('empty_warranty_expiry', 'true');
+    if (currentPage > 1) params.set('page', String(currentPage));
+    if (pageSize !== DEFAULT_PAGE_SIZE) params.set('page_size', String(pageSize));
+    if (sortConfig.column && sortConfig.direction) {
+      params.set('sort_by', sortConfig.column);
+      params.set('sort_dir', sortConfig.direction);
     }
-    if (urlAssetType || urlExpired) {
-      setFiltersExpanded(true);
-    }
-  }, [searchParams]);
+    setSearchParams(params, { replace: true });
+  }, [debouncedSearchTerm, filterStatus, filterAssetType, filterExpired, filterDepartment, filterLocation, filterEmployee, emptyDepartment, emptyLocation, emptyResponsible, emptySerialNumber, emptyModel, emptyPurchaseDate, emptyWarrantyExpiry, currentPage, pageSize, sortConfig, setSearchParams]);
 
 
   // Debounce для поиска по комнатам внутри dropdown
@@ -308,17 +355,22 @@ const isAdmin = getUserRole() === UserRole.ADMIN;
       'Authorization': token ? `Bearer ${token}` : '',
     };
 
-fetch('/api/asset-types/', { headers })
-      .then(r => { if (r.ok) return r.json().then(setAssetTypeConfigs); })
-      .catch(e => console.error('Failed to load asset types:', e));
+    // Загрузка справочников — при сбое показываем toast, но не блокируем страницу
+    fetch('/api/asset-types/', { headers })
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then(setAssetTypeConfigs)
+      .catch(e => { console.error('Failed to load asset types:', e); toast.error('Не удалось загрузить типы активов'); });
     fetch('/api/admin/placement-assignments/departments', { headers })
-      .then(r => { if (r.ok) return r.json().then(setDepartments); })
-      .catch(e => console.error('Failed to load departments:', e));
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then(setDepartments)
+      .catch(e => { console.error('Failed to load departments:', e); toast.error('Не удалось загрузить подразделения'); });
     fetch('/api/admin/placement-assignments/employees', { headers })
-      .then(r => { if (r.ok) return r.json().then(setEmployees); })
-      .catch(e => console.error('Failed to load employees:', e));
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then(setEmployees)
+      .catch(e => { console.error('Failed to load employees:', e); toast.error('Не удалось загрузить сотрудников'); });
     fetch('/api/admin/placement-assignments/rooms', { headers })
-      .then(r => { if (r.ok) return r.json().then((data: any[]) => setRooms(
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then((data: any[]) => setRooms(
         data.map((room: any) => ({
           id: room.id,
           name: room.name,
@@ -328,10 +380,10 @@ fetch('/api/asset-types/', { headers })
           department_name: room.department_name || '',
           full_name: room.department_name ? `${room.department_name} - ${room.name}` : room.name,
         }))
-      )); })
-      .catch(e => console.error('Failed to load rooms:', e));
+      ))
+      .catch(e => { console.error('Failed to load rooms:', e); toast.error('Не удалось загрузить помещения'); });
     fetch('/api/storage-addresses', { headers })
-      .then(r => { if (r.ok) return r.json(); })
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((data: any) => {
         if (Array.isArray(data)) {
           setStorageAddresses(data.map((sa: any) => ({
@@ -343,7 +395,7 @@ fetch('/api/asset-types/', { headers })
           })));
         }
       })
-      .catch(e => console.error('Failed to load storage addresses:', e));
+      .catch(e => { console.error('Failed to load storage addresses:', e); toast.error('Не удалось загрузить адреса хранения'); });
   }, []);
 
   useEffect(() => { fetchData(); }, [fetchData]);
@@ -513,7 +565,12 @@ fetch('/api/asset-types/', { headers })
     const file = e.target.files?.[0];
     if (!file) return;
     
-    if (!window.confirm('ВНИМАНИЕ! Все текущие активы будут удалены и заменены данными из файла. Продолжить?')) {
+    if (!(await confirm({
+      title: 'Восстановление из Excel',
+      message: 'ВНИМАНИЕ! Все текущие активы будут удалены и заменены данными из файла. Продолжить?',
+      confirmText: 'Продолжить',
+      confirmVariant: 'danger',
+    }))) {
       return;
     }
     
@@ -569,7 +626,12 @@ fetch('/api/asset-types/', { headers })
     const file = e.target.files?.[0];
     if (!file) return;
     
-    if (!window.confirm('ВНИМАНИЕ! Все текущие данные системы (подразделения, помещения, сотрудники, активы) будут удалены и заменены данными из файла. Продолжить?')) {
+    if (!(await confirm({
+      title: 'Полный импорт данных',
+      message: 'ВНИМАНИЕ! Все текущие данные системы (подразделения, помещения, сотрудники, активы) будут удалены и заменены данными из файла. Продолжить?',
+      confirmText: 'Продолжить',
+      confirmVariant: 'danger',
+    }))) {
       return;
     }
     
@@ -674,7 +736,12 @@ fetch('/api/asset-types/', { headers })
   };
 
 const handleDeleteAsset = async (id: number) => {
-    if (!window.confirm('Вы уверены, что хотите списать этот актив? Он будет скрыт из общего списка.')) return;
+    if (!(await confirm({
+      title: 'Списать актив?',
+      message: 'Вы уверены, что хотите списать этот актив? Он будет скрыт из общего списка.',
+      confirmText: 'Списать',
+      confirmVariant: 'danger',
+    }))) return;
     try {
       const token = await getToken();
       const response = await fetch(`/api/assets/${id}`, {
@@ -723,7 +790,12 @@ const handleDeleteAsset = async (id: number) => {
   };
 
   const handleHardDeleteAsset = async (id: number) => {
-    if (!window.confirm('ВНИМАНИЕ! Актив будет удален НАВСЕГДА вместе со всеми связанными заявками на ремонт. Это действие необратимо. Продолжить?')) return;
+    if (!(await confirm({
+      title: 'Удалить актив навсегда?',
+      message: 'ВНИМАНИЕ! Актив будет удалён НАВСЕГДА вместе со всеми связанными заявками на ремонт. Это действие необратимо. Продолжить?',
+      confirmText: 'Удалить',
+      confirmVariant: 'danger',
+    }))) return;
     try {
       const token = await getToken();
       const response = await fetch(`/api/assets/${id}/hard`, {
@@ -885,6 +957,7 @@ const handleEditClick = (asset: Asset) => {
 
   return (
     <div className="space-y-6">
+      {confirmModal}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div>
@@ -897,7 +970,7 @@ const handleEditClick = (asset: Asset) => {
         <div className="flex gap-2 flex-wrap">
           <button
             onClick={() => navigate('/assets/create')}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition flex items-center gap-2 whitespace-nowrap shadow-sm"
+            className="bg-brand-500 text-white px-4 py-2 rounded-card-sm hover:bg-brand-600 transition flex items-center gap-2 whitespace-nowrap shadow-sm"
           >
             <Plus className="w-4 h-4" />
             Добавить
@@ -1000,7 +1073,7 @@ const handleEditClick = (asset: Asset) => {
             <Filter className="w-4 h-4" />
             <span className="hidden sm:inline">Фильтры</span>
             {activeFilterCount > 0 && (
-              <span className="bg-blue-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+              <span className="bg-brand-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
                 {activeFilterCount}
               </span>
             )}
@@ -1504,26 +1577,26 @@ const handleEditClick = (asset: Asset) => {
                           {activeInventory ? (
                             <div className="flex flex-col items-center gap-0.5">
                               <Loader2 className="w-4 h-4 text-blue-500 animate-spin" />
-                              <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">Проверяется</span>
+                              <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">Проверяется</span>
                             </div>
                           ) : asset.last_inventory_confirmed ? (
                             <div className="flex flex-col items-center gap-0.5">
                               <CheckCircle2 className="w-4 h-4 text-green-500" />
-                              <span className="text-[10px] text-gray-400 truncate max-w-[80px]" title={asset.last_inventory_date}>
+                              <span className="text-xs text-gray-400 truncate max-w-[80px]" title={asset.last_inventory_date}>
                                 {asset.last_inventory_date ? new Date(asset.last_inventory_date).toLocaleDateString('ru-RU') : '—'}
                               </span>
                             </div>
                           ) : asset.last_inventory_date ? (
                             <div className="flex flex-col items-center gap-0.5">
                               <Clock className="w-4 h-4 text-amber-500" />
-                              <span className="text-[10px] text-gray-400 truncate max-w-[80px]" title={asset.last_inventory_date}>
+                              <span className="text-xs text-gray-400 truncate max-w-[80px]" title={asset.last_inventory_date}>
                                 {new Date(asset.last_inventory_date).toLocaleDateString('ru-RU')}
                               </span>
                             </div>
                           ) : (
                             <div className="flex flex-col items-center gap-0.5">
                               <ClipboardCheck className="w-4 h-4 text-gray-300 dark:text-gray-600" />
-                              <span className="text-[10px] text-gray-400">—</span>
+                              <span className="text-xs text-gray-400">—</span>
                             </div>
                           )}
                         </td>
@@ -1531,12 +1604,12 @@ const handleEditClick = (asset: Asset) => {
                           {asset.rfid_tag ? (
                             <div className="flex flex-col items-center gap-0.5">
                               <CheckCircle2 className="w-4 h-4 text-green-500" />
-                              <span className="text-[10px] text-green-600 dark:text-green-400 font-medium">Присвоена</span>
+                              <span className="text-xs text-green-600 dark:text-green-400 font-medium">Присвоена</span>
                             </div>
                           ) : (
                             <div className="flex flex-col items-center gap-0.5">
                               <XCircle className="w-4 h-4 text-gray-300 dark:text-gray-600" />
-                              <span className="text-[10px] text-gray-400">Неприсвоен</span>
+                              <span className="text-xs text-gray-400">Неприсвоен</span>
                             </div>
                           )}
                         </td>
@@ -1556,7 +1629,7 @@ const handleEditClick = (asset: Asset) => {
                               </button>
                               <button
                                 onClick={() => openSplitModal(asset.id)}
-                                className="text-[10px] px-2 py-0.5 bg-yellow-100 hover:bg-yellow-200 dark:bg-yellow-900 dark:hover:bg-yellow-800 text-yellow-700 dark:text-yellow-300 rounded transition"
+                                className="text-xs px-2 py-0.5 bg-yellow-100 hover:bg-yellow-200 dark:bg-yellow-900 dark:hover:bg-yellow-800 text-yellow-700 dark:text-yellow-300 rounded transition"
                                 title="Разделить на отдельные объекты"
                               >
                                 ✂️ Разделить
@@ -1613,7 +1686,7 @@ const handleEditClick = (asset: Asset) => {
                                         <span className="text-xs font-mono font-semibold text-gray-700 dark:text-gray-300">
                                           {unit.unique_identifier}
                                         </span>
-                                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                                           unit.status === 'active'
                                             ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
                                             : unit.status === 'in_repair'

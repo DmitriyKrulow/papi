@@ -1,5 +1,5 @@
 // frontend/src/pages/InventoryMobile.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { CheckCircle2, XCircle, Loader2, ArrowLeft } from 'lucide-react';
@@ -29,13 +29,29 @@ interface InventoryCheck {
 const InventoryMobile: React.FC = () => {
   const navigate = useNavigate();
   const { user, getToken } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   
   const forcedCheckId = searchParams.get('check_id') ? parseInt(searchParams.get('check_id') || '0') : null;
   
   const [activeInventory, setActiveInventory] = useState<InventoryCheck | null>(null);
   const [myAssets, setMyAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewTab, setViewTab] = useState<'pending' | 'confirmed' | 'all'>(
+    (searchParams.get('tab') as any) || 'pending'
+  );
+
+  // Sync tab to URL
+  const updateUrl = useCallback((tab: string) => {
+    const params = new URLSearchParams();
+    if (tab && tab !== 'pending') params.set('tab', tab);
+    if (forcedCheckId) params.set('check_id', String(forcedCheckId));
+    setSearchParams(params, { replace: true });
+  }, [setSearchParams, forcedCheckId]);
+
+  const handleTabChange = (tab: 'pending' | 'confirmed' | 'all') => {
+    setViewTab(tab);
+    updateUrl(tab);
+  };
 
   useEffect(() => {
     fetchData();
@@ -76,8 +92,11 @@ const InventoryMobile: React.FC = () => {
             setActiveInventory(invData);
           }
         }
-      } else {
-        // Получаем активную инвентаризацию
+      }
+
+      // Если принудительная проверка отсутствует, неактивна или завершена —
+      // сбрасываемся на список: подхватываем активную инвентаризацию.
+      if (!invData) {
         const invRes = await fetch('/api/inventory-checks/active', {
           headers: { 'Authorization': `Bearer ${token}` },
         });
@@ -163,11 +182,11 @@ const InventoryMobile: React.FC = () => {
                 style={{ width: `${progress}%` }}
               ></div>
             </div>
-            <div className="flex justify-between text-[10px] text-gray-500 dark:text-gray-400 mt-1.5">
+            <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1.5">
               <span>Проверено: {confirmedAssets.length}/{myAssets.length}</span>
               <span>Осталось: {pendingAssets.length}</span>
             </div>
-            <div className="flex justify-between text-[10px] mt-0.5">
+            <div className="flex justify-between text-xs mt-0.5">
               <span className="text-green-600 dark:text-green-400">✓ {activeInventory.found}</span>
               <span className="text-red-600 dark:text-red-400">✗ {activeInventory.missing}</span>
             </div>
@@ -177,9 +196,26 @@ const InventoryMobile: React.FC = () => {
 
       {/* My Assets */}
       <div className="p-3">
-        <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
-          Моё имущество
-        </h2>
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+            Моё имущество
+          </h2>
+          <div className="flex gap-1">
+            {(['pending', 'confirmed', 'all'] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => handleTabChange(tab)}
+                className={`px-2.5 py-1 text-xs rounded-card-sm transition ${
+                  viewTab === tab
+                    ? 'bg-brand-500 text-white font-medium'
+                    : 'bg-gray-100 dark:bg-graphite-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-graphite-700'
+                }`}
+              >
+                {tab === 'pending' ? 'Ожидают' : tab === 'confirmed' ? 'Проверены' : 'Все'}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {myAssets.length === 0 ? (
           <div className="card-modern p-6 text-center">
@@ -187,7 +223,9 @@ const InventoryMobile: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-2">
-            {myAssets.map((asset) => (
+            {myAssets
+              .filter(a => viewTab === 'pending' ? !a.last_inventory_confirmed : viewTab === 'confirmed' ? a.last_inventory_confirmed : true)
+              .map((asset) => (
               <div
                 key={asset.id}
                 className={`card-modern p-3 ${
@@ -201,16 +239,16 @@ const InventoryMobile: React.FC = () => {
                     <h3 className="font-medium text-sm text-gray-900 dark:text-gray-100 truncate">
                       {asset.name}
                     </h3>
-                    <p className="text-[10px] text-gray-500 dark:text-gray-400 font-mono mt-0.5">
+                    <p className="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">
                       {asset.inventory_number}
                     </p>
                     {asset.model && (
-                      <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">
+                      <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
                         {asset.model}
                       </p>
                     )}
                     {asset.location && (
-                      <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">
+                      <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
                         📍 {asset.location}
                       </p>
                     )}

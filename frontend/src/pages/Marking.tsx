@@ -292,7 +292,7 @@ const Marking: React.FC = () => {
 
   const printBatch = () => {
     if (!batch) return;
-    const { width, height, labels_per_row } = batch;
+    const { label_width: width, label_height: height, labels_per_row } = batch;
     const fullHtml = buildPrintDoc(batch.labels, { width, height, perRow: labels_per_row });
     const printWindow = window.open('', '_blank');
     if (!printWindow) {

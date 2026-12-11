@@ -1,6 +1,7 @@
 ﻿// frontend/src/pages/RoomInventoryPrint.tsx
 import { useState, useEffect } from 'react';
 import { useAuth } from '../hooks/useAuth';
+import { useConfirm } from '../hooks/useConfirm';
 import { FileText, Printer, CheckCircle2, Archive, Send, History } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { TransferActsTab } from '../components/placements/TransferActsTab';
@@ -51,6 +52,7 @@ type TabType = 'print' | 'list' | 'transfer' | 'history';
 
 const RoomInventoryPrint: React.FC = () => {
   const { token } = useAuth();
+  const { confirm, confirmModal } = useConfirm();
   const [activeTab, setActiveTab] = useState<TabType>('print');
   const [departments, setDepartments] = useState<Department[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -174,7 +176,11 @@ const RoomInventoryPrint: React.FC = () => {
 
   const handleConfirm = async (printId: number) => {
     if (!token) return;
-    if (!window.confirm('Подтвердить подписание? Активам в кабинете будет присвоен сотрудник-подписант.')) return;
+    if (!(await confirm({
+      title: 'Подтвердить подписание?',
+      message: 'Активам в кабинете будет присвоен сотрудник-подписант.',
+      confirmText: 'Подтвердить',
+    }))) return;
 
     try {
       const res = await fetch(`/api/admin/placements/inventory-prints/${printId}/confirm`, {
@@ -196,7 +202,12 @@ const RoomInventoryPrint: React.FC = () => {
 
   const handleArchive = async (printId: number) => {
     if (!token) return;
-    if (!window.confirm('Архивировать опись? Активам ничего не присвоится.')) return;
+    if (!(await confirm({
+      title: 'Архивировать опись?',
+      message: 'Активам ничего не присвоится.',
+      confirmText: 'Архивировать',
+      confirmVariant: 'danger',
+    }))) return;
 
     try {
       const res = await fetch(`/api/admin/placements/inventory-prints/${printId}/archive`, {
@@ -232,6 +243,7 @@ const RoomInventoryPrint: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto">
+      {confirmModal}
       <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">📋 Описи помещений</h1>
 
       {/* Tabs */}

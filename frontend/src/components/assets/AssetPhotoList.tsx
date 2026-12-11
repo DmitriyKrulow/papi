@@ -1,6 +1,7 @@
 // frontend/src/components/assets/AssetPhotoList.tsx
 import { useState } from 'react';
 import { useAssetPhotos } from '../../hooks/useAssetPhotos';
+import { useConfirm } from '../../hooks/useConfirm';
 
 interface AssetPhotoListProps {
   assetId: number;
@@ -8,6 +9,7 @@ interface AssetPhotoListProps {
 }
 
 export const AssetPhotoList = ({ assetId, assetName }: AssetPhotoListProps) => {
+  const { confirm } = useConfirm();
   const { photos, loading, deletePhoto, error } = useAssetPhotos(assetId);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
@@ -38,7 +40,12 @@ const getStageLabel = (stage: string) => {
   };
 
   const handleDelete = async (photoId: number) => {
-    if (!confirm('Удалить фотографию?')) return;
+    if (!(await confirm({
+      title: 'Удалить фотографию?',
+      message: 'Вы уверены?',
+      confirmText: 'Удалить',
+      confirmVariant: 'danger',
+    }))) return;
 
     setDeletingId(photoId);
     try {

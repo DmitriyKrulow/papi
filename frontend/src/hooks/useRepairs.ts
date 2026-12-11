@@ -3,11 +3,13 @@ import { AxiosError } from 'axios';
 import toast from 'react-hot-toast';
 import { apiClient } from '../api/client';
 import { useAuth } from '../hooks/useAuth';
+import { useConfirm } from './useConfirm';
 import type { RepairRequest } from '../types';
 // import { useAssets } from './useAssets';
 
 export const useRepairs = () => {
   const { user } = useAuth();
+  const { confirm } = useConfirm();
   const token = localStorage.getItem('token');
   console.log('[useRepairs] user:', user?.username);
   console.log('[useRepairs] token:', token ? token.substring(0, 20) + '...' : 'NONE');
@@ -154,7 +156,12 @@ console.log('[useRepairs] updateRepairStatus success:', response.data);
   }, []);
 
 const deleteRepair = useCallback(async (id: number) => {
-    if (!window.confirm('Вы уверены, что хотите удалить заявку?')) return;
+    if (!(await confirm({
+      title: 'Удалить заявку?',
+      message: 'Вы уверены, что хотите удалить заявку?',
+      confirmText: 'Удалить',
+      confirmVariant: 'danger',
+    }))) return;
     setLoading(true);
     setError(null);
     try {

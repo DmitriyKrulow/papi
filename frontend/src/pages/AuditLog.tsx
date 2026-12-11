@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { auditApi } from '../api/audit';
+import ErrorState from '../components/common/ErrorState';
 import {
   Search,
   Filter,
@@ -126,6 +127,7 @@ const AuditLogPage: React.FC = () => {
   const [summary, setSummary] = useState<AuditSummary | null>(null);
   const [stats, setStats] = useState<AuditStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const limit = 50;
@@ -155,6 +157,7 @@ const AuditLogPage: React.FC = () => {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const [data, sumData, statsData] = await Promise.all([
         auditApi.getAll({
@@ -173,6 +176,7 @@ const AuditLogPage: React.FC = () => {
       setStats(statsData);
     } catch (err) {
       console.error('Failed to load audit log:', err);
+      setError('Не удалось загрузить журнал аудита');
     } finally {
       setLoading(false);
     }
@@ -264,7 +268,7 @@ const AuditLogPage: React.FC = () => {
 
         {/* Статистика за периоды */}
         {stats && (
-          <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
             <div className="card-modern p-5">
               <div className="flex items-center gap-2 mb-1">
                 <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -431,6 +435,8 @@ const AuditLogPage: React.FC = () => {
                 <p className="text-gray-500 dark:text-gray-400">Загрузка журнала...</p>
               </div>
             </div>
+          ) : error ? (
+            <ErrorState message={error} onRetry={fetchData} />
           ) : entries.length === 0 ? (
             <div className="flex justify-center items-center py-16">
               <div className="text-center">
@@ -489,7 +495,7 @@ const AuditLogPage: React.FC = () => {
                             </span>
                           </div>
                           {entry.method && (
-                            <span className={`inline-block px-1.5 py-0.5 text-[10px] font-mono rounded ${
+                            <span className={`inline-block px-1.5 py-0.5 text-xs font-mono rounded ${
                               entry.method === 'POST' ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' :
                               entry.method === 'PUT' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' :
                               entry.method === 'PATCH' ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300' :

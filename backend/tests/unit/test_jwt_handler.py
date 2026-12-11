@@ -183,7 +183,7 @@ class TestTokenEdgeCases:
         data = {"sub": 12345}
         token = create_access_token(data)
         payload = verify_token(token)
-        assert payload["sub"] == 12345
+        assert payload["sub"] == "12345"
 
     def test_token_with_boolean_value(self):
         """Токен с boolean значением"""

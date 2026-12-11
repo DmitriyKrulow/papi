@@ -203,7 +203,7 @@ const AssetsImportExport: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-4 mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
               <div className="bg-white dark:bg-gray-800 rounded-lg p-3 text-center">
                 <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{importResults.processed}</p>
                 <p className="text-xs text-gray-600 dark:text-gray-400">Обработано</p>

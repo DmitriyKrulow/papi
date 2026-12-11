@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { FileText, Upload, Download, Trash2, Link, ExternalLink, Search, File as FileIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../api/client';
+import { useConfirm } from '../../hooks/useConfirm';
 
 interface AssetDocument {
   id: number;
@@ -47,6 +48,7 @@ const formatFileSize = (bytes: number): string => {
 };
 
 const AssetDocuments: React.FC<AssetDocumentsProps> = ({ assetId, assetName }) => {
+  const { confirm } = useConfirm();
   const [documents, setDocuments] = useState<AssetDocument[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -127,7 +129,12 @@ const AssetDocuments: React.FC<AssetDocumentsProps> = ({ assetId, assetName }) =
   };
 
   const handleUnlink = async (doc: AssetDocument) => {
-    if (!confirm(`Отвязать документ "${doc.title || doc.filename}" от этого актива?\n\nЕсли документ больше не привязан ни к одному активу — он будет удалён.`)) return;
+    if (!(await confirm({
+      title: 'Отвязать документ?',
+      message: `Отвязать "${doc.title || doc.filename}" от этого актива? Если документ больше не привязан ни к одному активу — он будет удалён.`,
+      confirmText: 'Отвязать',
+      confirmVariant: 'danger',
+    }))) return;
 
     try {
       const res = await api.delete(`/asset-documents/${doc.id}/unlink`, {
@@ -143,7 +150,12 @@ const AssetDocuments: React.FC<AssetDocumentsProps> = ({ assetId, assetName }) =
   };
 
   const handleForceDelete = async (doc: AssetDocument) => {
-    if (!confirm(`ПОЛНОСТЬЮ удалить документ "${doc.title || doc.filename}"?\n\nОн будет удалён со всех активов и с диска. Это действие необратимо.`)) return;
+    if (!(await confirm({
+      title: 'Полностью удалить документ?',
+      message: `"${doc.title || doc.filename}" будет удалён со всех активов и с диска. Это действие необратимо.`,
+      confirmText: 'Удалить навсегда',
+      confirmVariant: 'danger',
+    }))) return;
 
     try {
       const res = await api.delete(`/asset-documents/${doc.id}`);
@@ -173,7 +185,7 @@ const AssetDocuments: React.FC<AssetDocumentsProps> = ({ assetId, assetName }) =
         </h4>
         <button
           onClick={() => setShowUploadForm(!showUploadForm)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-500 text-white text-xs rounded-card-sm hover:bg-brand-600 transition"
         >
           <Upload className="w-3 h-3" />
           {showUploadForm ? 'Отмена' : 'Загрузить'}
@@ -220,7 +232,7 @@ const AssetDocuments: React.FC<AssetDocumentsProps> = ({ assetId, assetName }) =
           <button
             type="submit"
             disabled={uploading}
-            className="w-full px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full px-4 py-2 bg-brand-500 text-white text-sm rounded-card-sm hover:bg-brand-600 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {uploading ? '⏳ Загрузка...' : '📤 Загрузить и привязать'}
           </button>

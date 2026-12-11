@@ -1,19 +1,56 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState, useCallback } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAssets } from '../hooks/useAssets';
 import { useAuth } from '../hooks/useAuth';
+import { useConfirm } from '../hooks/useConfirm';
 import { UserRole } from '../domain/roles';
 
 const AssetList: React.FC = () => {
   const { assets, loading, error, deleteAsset, restoreAsset, fetchAssets } = useAssets();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [showHidden, setShowHidden] = useState(false);
+  const { confirm, confirmModal } = useConfirm();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || '');
+  const [showHidden, setShowHidden] = useState(searchParams.get('hidden') === '1');
+
+  // Sync state → URL
+  const updateUrl = useCallback((q: string, hidden: boolean) => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (hidden) params.set('hidden', '1');
+    setSearchParams(params, { replace: true });
+  }, [setSearchParams]);
 
   useEffect(() => {
     fetchAssets();
   }, []);
+
+  // Sync URL → state on mount / back-navigation
+  useEffect(() => {
+    setSearchParams((prev) => {
+      const q = prev.get('q') || '';
+      const hidden = prev.get('hidden') === '1';
+      if (q !== searchTerm || hidden !== showHidden) {
+        // Only update if different — prevents infinite loop
+        if (q !== searchTerm) setSearchTerm(q);
+        if (hidden !== showHidden) setShowHidden(hidden);
+      }
+      return prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSearchChange = (val: string) => {
+    setSearchTerm(val);
+    updateUrl(val, showHidden);
+  };
+
+  const handleHiddenToggle = () => {
+    const next = !showHidden;
+    setShowHidden(next);
+    updateUrl(searchTerm, next);
+  };
 
   const filteredAssets = assets.filter((asset) => {
     if (!showHidden && !asset.is_active) return false;
@@ -26,7 +63,12 @@ const AssetList: React.FC = () => {
   const handleDelete = async (id: number) => {
     const asset = assets.find(a => a.id === id);
     if (asset && asset.is_active) {
-      if (window.confirm('Вы уверены, что хотите скрыть этот актив?')) {
+      if (await confirm({
+        title: 'Скрыть актив?',
+        message: 'Вы уверены, что хотите скрыть этот актив?',
+        confirmText: 'Скрыть',
+        confirmVariant: 'danger',
+      })) {
         try {
           await deleteAsset(id);
         } catch (err) {
@@ -34,7 +76,11 @@ const AssetList: React.FC = () => {
         }
       }
     } else if (asset && !asset.is_active) {
-      if (window.confirm('Вы уверены, что хотите восстановить этот актив?')) {
+      if (await confirm({
+        title: 'Восстановить актив?',
+        message: 'Вы уверены, что хотите восстановить этот актив?',
+        confirmText: 'Восстановить',
+      })) {
         try {
           await restoreAsset(id);
         } catch (err) {
@@ -49,12 +95,13 @@ const AssetList: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      {confirmModal}
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Список активов</h1>
         {user?.role === UserRole.ADMIN && (
           <button
             onClick={() => navigate('/assets/create')}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition"
+            className="px-4 py-2 bg-brand-500 text-white rounded-card-sm hover:bg-brand-600 transition"
           >
             Добавить актив
           </button>
@@ -66,11 +113,11 @@ const AssetList: React.FC = () => {
           type="text"
           placeholder="Поиск..."
           value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+          onChange={(e) => handleSearchChange(e.target.value)}
           className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
         />
         <button
-          onClick={() => setShowHidden(!showHidden)}
+          onClick={handleHiddenToggle}
           className={`px-4 py-2 rounded-md transition whitespace-nowrap ${
             showHidden
               ? 'bg-amber-600 text-white hover:bg-amber-700'
