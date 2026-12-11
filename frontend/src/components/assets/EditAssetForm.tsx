@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import type { Asset, AssetTypeConfig } from '../../types';
+import AssetTypeSearchSelect from './AssetTypeSearchSelect';
 
 interface EditAssetFormProps {
   existingAsset: Asset;
@@ -428,24 +429,19 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset, onSubmit, 
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
               Тип актива
             </label>
-            <select
-              {...register('asset_type')}
-              onChange={(e) => {
-                setSelectedType(e.target.value);
-                const typeConfig = assetTypes.find(t => t.code === e.target.value);
+            <AssetTypeSearchSelect
+              types={assetTypes}
+              value={watchAssetType || ''}
+              onChange={(code) => {
+                setValue('asset_type', code);
+                setSelectedType(code);
+                const typeConfig = assetTypes.find(t => t.code === code);
                 if (typeConfig && typeConfig.default_depreciation_years && !existingAsset.depreciation_years) {
                   setValue('depreciation_years', typeConfig.default_depreciation_years);
                 }
               }}
-                              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="">Не выбран</option>
-              {assetTypes.map((type) => (
-                <option key={type.code} value={type.code}>
-                  {type.icon} {type.name}
-                </option>
-              ))}
-            </select>
+            />
+            <input type="hidden" {...register('asset_type')} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
