@@ -432,6 +432,7 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset, onSubmit, 
             <AssetTypeSearchSelect
               types={assetTypes}
               value={watchAssetType || ''}
+              emptyLabel="Не выбран"
               onChange={(code) => {
                 setValue('asset_type', code);
                 setSelectedType(code);

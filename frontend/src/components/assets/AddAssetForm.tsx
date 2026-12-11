@@ -306,6 +306,7 @@ const AddAssetForm: React.FC<AddAssetFormProps> = ({ onSubmit, onClose }) => {
             <AssetTypeSearchSelect
               types={assetTypes}
               value={watchAssetType || ''}
+              emptyLabel="Не выбран"
               onChange={(code) => {
                 setValue('asset_type', code);
                 setSelectedType(code);

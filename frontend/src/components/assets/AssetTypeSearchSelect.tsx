@@ -7,7 +7,17 @@ interface AssetTypeSearchSelectProps {
   value: string;
   onChange: (code: string) => void;
   placeholder?: string;
+  /**
+   * Если задано — в списке появляется пункт сброса выбора (например «Все типы»
+   * или «Не выбран»), а при пустом значении в поле отображается эта надпись.
+   */
+  emptyLabel?: string;
+  /** Классы поля ввода (переопределяют стандартные отступы/размер) */
+  inputClassName?: string;
 }
+
+const DEFAULT_INPUT_CLASS =
+  'w-full px-4 py-2 pr-8 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent';
 
 /**
  * Селект типа актива с возможностью ввода для поиска.
@@ -19,12 +29,20 @@ const AssetTypeSearchSelect: React.FC<AssetTypeSearchSelectProps> = ({
   value,
   onChange,
   placeholder = 'Поиск типа...',
+  emptyLabel,
+  inputClassName,
 }) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
 
   const selected = types.find(t => t.code === value);
+
+  const displayText = open
+    ? query
+    : selected
+      ? `${selected.icon} ${selected.name}`
+      : (emptyLabel ?? '');
 
   const sortedTypes = useMemo(
     () => [...types].sort((a, b) => a.name.localeCompare(b.name, 'ru')),
@@ -72,12 +90,12 @@ const AssetTypeSearchSelect: React.FC<AssetTypeSearchSelectProps> = ({
       <div className="relative">
         <input
           type="text"
-          value={open ? query : (selected ? `${selected.icon} ${selected.name}` : '')}
+          value={displayText}
           onChange={handleInputChange}
           onFocus={handleInputFocus}
           placeholder={placeholder}
           autoComplete="off"
-          className="w-full px-4 py-2 pr-8 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className={inputClassName ?? DEFAULT_INPUT_CLASS}
         />
         <button
           type="button"
@@ -95,6 +113,21 @@ const AssetTypeSearchSelect: React.FC<AssetTypeSearchSelectProps> = ({
 
       {open && (
         <div className="absolute z-50 mt-1 w-full max-h-60 overflow-y-auto bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg">
+          {emptyLabel !== undefined && !query.trim() && (
+            <div
+              onMouseDown={(e) => {
+                e.preventDefault();
+                handleSelect('');
+              }}
+              className={`px-4 py-2.5 cursor-pointer text-sm hover:bg-blue-50 dark:hover:bg-blue-900/20 ${
+                !value
+                  ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-900 dark:text-blue-200 font-medium'
+                  : 'text-gray-500 dark:text-gray-400'
+              }`}
+            >
+              {emptyLabel}
+            </div>
+          )}
           {filteredTypes.length === 0 ? (
             <div className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
               {query.trim() ? 'Ничего не найдено' : 'Нет доступных типов'}
