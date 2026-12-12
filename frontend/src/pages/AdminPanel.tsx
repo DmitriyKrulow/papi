@@ -14,6 +14,7 @@ import AnalyticsPage from './AnalyticsPage';
 import DisposalPage from './DisposalPage';
 import SchedulePage from './SchedulePage';
 import ReconciliationPage from './ReconciliationPage';
+import RoomInventoryPrint from './RoomInventoryPrint';
 
 interface TreeDepartment {
   id: number;
@@ -45,6 +46,13 @@ interface User {
   max_user_id?: string;
   role: string;
   is_active: boolean;
+  linked_employee_id?: number | null;
+  linked_employee?: {
+    id: number;
+    full_name: string;
+    position?: string;
+    department?: string;
+  } | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -57,6 +65,7 @@ interface UserFormData {
   max_user_id: string;
   role: string;
   is_active: boolean;
+  linked_employee_id: number | null;
 }
 
 interface PasswordResetRequest {
@@ -105,7 +114,7 @@ interface RoomFormData {
   building: string;
 }
 
-type TabId = 'users' | 'placements' | 'employees' | 'password-requests' | 'notifications' | 'http-settings' | 'rfid-keys' | 'handovers' | 'analytics' | 'disposal' | 'schedule' | 'reconciliation' | 'regulatory' | 'import-export';
+type TabId = 'users' | 'placements' | 'employees' | 'password-requests' | 'notifications' | 'http-settings' | 'rfid-keys' | 'handovers' | 'analytics' | 'disposal' | 'schedule' | 'reconciliation' | 'regulatory' | 'import-export' | 'inventory-prints';
 
 interface NavSection {
   title: string;
@@ -121,6 +130,7 @@ const navSections: NavSection[] = [
       { id: 'users', label: 'Пользователи', icon: '👥' },
       { id: 'employees', label: 'Сотрудники', icon: '👤' },
       { id: 'placements', label: 'Размещения', icon: '🏢' },
+      { id: 'inventory-prints', label: 'Описи', icon: '📋' },
       { id: 'import-export', label: 'Импорт/Экспорт', icon: '📥' },
     ],
   },
@@ -172,9 +182,13 @@ const AdminPanel: React.FC = () => {
     password: '', confirmPassword: ''
   });
   const [userFormData, setUserFormData] = useState<UserFormData>({
-    username: '', email: '', full_name: '', phone: '', max_user_id: '', role: 'user', is_active: false
+    username: '', email: '', full_name: '', phone: '', max_user_id: '', role: 'user', is_active: false, linked_employee_id: null
   });
   const [resettingPassword, setResettingPassword] = useState<number | null>(null);
+  
+  // Employee dropdown for user form
+  const [allEmployees, setAllEmployees] = useState<Employee[]>([]);
+  const [loadingEmployees, setLoadingEmployees] = useState(false);
 
   // Placements state
   const [deptTree, setDeptTree] = useState<TreeDepartment[]>([]);
@@ -299,6 +313,9 @@ const AdminPanel: React.FC = () => {
       fetchUsers();
       fetchEmployees();
       fetchEmpOptions();
+    }
+    if (activeTab === 'users') {
+      fetchEmployeesForDropdown();
     }
     if (activeTab === 'password-requests') {
       fetchPasswordRequests();
@@ -531,6 +548,28 @@ const AdminPanel: React.FC = () => {
       toast.error('Ошибка загрузки пользователей');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Загрузка списка сотрудников для выпадающего списка в форме пользователя
+  const fetchEmployeesForDropdown = async () => {
+    try {
+      setLoadingEmployees(true);
+      const token = localStorage.getItem('token');
+      const response = await fetch('/api/admin/employees/', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setAllEmployees(data.items || data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch employees for dropdown:', err);
+    } finally {
+      setLoadingEmployees(false);
     }
   };
 
@@ -1125,7 +1164,7 @@ const AdminPanel: React.FC = () => {
                 <div className="flex justify-between items-center mb-4">
                   <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100">Пользователи системы</h2>
                   <button
-                    onClick={() => { setEditingUser(null); setUserFormData({ username: '', email: '', full_name: '', phone: '', max_user_id: '', role: 'user', is_active: true }); setShowUserForm(true); setShowPasswordReset(false); }}
+                    onClick={() => { setEditingUser(null); setUserFormData({ username: '', email: '', full_name: '', phone: '', max_user_id: '', role: 'user', is_active: true, linked_employee_id: null }); setShowUserForm(true); setShowPasswordReset(false); }}
                     className="btn-primary-modern"
                   >
                     ➕ Создать пользователя
@@ -1140,6 +1179,7 @@ const AdminPanel: React.FC = () => {
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Имя пользователя</th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Email</th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">ФИО</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Сотрудник</th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Роль</th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Статус</th>
                         <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Действия</th>
@@ -1148,7 +1188,7 @@ const AdminPanel: React.FC = () => {
                     <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                       {users.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="px-6 py-4 text-center text-gray-500 dark:text-gray-400">
+                          <td colSpan={8} className="px-6 py-4 text-center text-gray-500 dark:text-gray-400">
                             Пользователей пока нет
                           </td>
                         </tr>
@@ -1160,6 +1200,16 @@ const AdminPanel: React.FC = () => {
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{user.email}</td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                               {user.full_name || '-'}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                              {user.linked_employee ? (
+                                <span className="text-gray-900 dark:text-gray-100">
+                                  {user.linked_employee.full_name}
+                                  {user.linked_employee.position && <span className="text-gray-400 dark:text-gray-500"> — {user.linked_employee.position}</span>}
+                                </span>
+                              ) : (
+                                <span className="text-gray-400 dark:text-gray-600 italic">Не привязан</span>
+                              )}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               <select
@@ -1181,7 +1231,7 @@ const AdminPanel: React.FC = () => {
                             <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
                               <div className="flex justify-end gap-2">
                                 <button onClick={() => handleViewUser(user.id)} className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300" title="Просмотреть">👁️</button>
-                                <button onClick={() => { setEditingUser(user); setUserFormData({ username: user.username, email: user.email, full_name: user.full_name || '', phone: user.phone || '', max_user_id: user.max_user_id || '', role: user.role, is_active: user.is_active }); setShowUserForm(true); setShowPasswordReset(false); }} className="text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300" title="Редактировать">✏️</button>
+                                <button onClick={() => { setEditingUser(user); setUserFormData({ username: user.username, email: user.email, full_name: user.full_name || '', phone: user.phone || '', max_user_id: user.max_user_id || '', role: user.role, is_active: user.is_active, linked_employee_id: user.linked_employee_id || null }); setShowUserForm(true); setShowPasswordReset(false); }} className="text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-300" title="Редактировать">✏️</button>
                                 <button onClick={() => { setEditingUser(user); setShowPasswordReset(true); setPasswordResetData({ password: '', confirmPassword: '' }); }} className="text-yellow-600 dark:text-yellow-400 hover:text-yellow-800 dark:hover:text-yellow-300" title="Сменить пароль">🔑</button>
                                 <button onClick={() => handleDeleteUser(user.id)} disabled={deletingUser === user.id} className="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300 disabled:opacity-50">{deletingUser === user.id ? '...' : '🗑️'}</button>
                               </div>
@@ -1212,6 +1262,22 @@ const AdminPanel: React.FC = () => {
                       <input type="text" placeholder="ФИО" value={userFormData.full_name} onChange={(e) => setUserFormData({...userFormData, full_name: e.target.value})} className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100" />
                       <input type="text" placeholder="Телефон" value={userFormData.phone} onChange={(e) => setUserFormData({...userFormData, phone: e.target.value})} className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100" />
                       <input type="text" placeholder="MAX ID (для уведомлений)" value={userFormData.max_user_id || ''} onChange={(e) => setUserFormData({...userFormData, max_user_id: e.target.value})} className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100" />
+                      <select
+                        value={userFormData.linked_employee_id || ''}
+                        onChange={(e) => setUserFormData({...userFormData, linked_employee_id: e.target.value ? Number(e.target.value) : null})}
+                        className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                      >
+                        <option value="">— Не привязан к сотруднику —</option>
+                        {loadingEmployees ? (
+                          <option value="" disabled>Загрузка...</option>
+                        ) : (
+                          allEmployees.map((emp) => (
+                            <option key={emp.id} value={emp.id}>
+                              {emp.last_name} {emp.first_name} — {emp.position || 'Без должности'} ({emp.department?.name || 'Без подразделения'})
+                            </option>
+                          ))
+                        )}
+                      </select>
                       <select value={userFormData.role} onChange={(e) => setUserFormData({...userFormData, role: e.target.value})} className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
                         <option value="user">Пользователь</option>
                         <option value="admin">Администратор</option>
@@ -1294,7 +1360,7 @@ const AdminPanel: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex gap-2 mt-4">
-                  <button onClick={() => { setViewingUser(null); setEditingUser(viewingUser); setUserFormData({ username: viewingUser.username, email: viewingUser.email, full_name: viewingUser.full_name || '', phone: viewingUser.phone || '', max_user_id: viewingUser.max_user_id || '', role: viewingUser.role, is_active: viewingUser.is_active }); setShowUserForm(true); setShowPasswordReset(false); }} className="bg-green-600 text-white px-3 py-1.5 rounded text-sm hover:bg-green-700 transition">✏️ Редактировать</button>
+                  <button onClick={() => { setViewingUser(null); setEditingUser(viewingUser); setUserFormData({ username: viewingUser.username, email: viewingUser.email, full_name: viewingUser.full_name || '', phone: viewingUser.phone || '', max_user_id: viewingUser.max_user_id || '', role: viewingUser.role, is_active: viewingUser.is_active, linked_employee_id: viewingUser.linked_employee_id || null }); setShowUserForm(true); setShowPasswordReset(false); }} className="bg-green-600 text-white px-3 py-1.5 rounded text-sm hover:bg-green-700 transition">✏️ Редактировать</button>
                   <button onClick={() => { setViewingUser(null); setEditingUser(viewingUser); setShowPasswordReset(true); setPasswordResetData({ password: '', confirmPassword: '' }); }} className="bg-yellow-600 text-white px-3 py-1.5 rounded text-sm hover:bg-yellow-700 transition">🔑 Сменить пароль</button>
                 </div>
               </div>
@@ -1991,6 +2057,7 @@ const AdminPanel: React.FC = () => {
           {activeTab === 'reconciliation' && <ReconciliationPage />}
           {activeTab === 'regulatory' && <RegulatoryPage />}
           {activeTab === 'import-export' && <AssetsImportExport />}
+          {activeTab === 'inventory-prints' && <RoomInventoryPrint />}
           </div>
       </main>
     </div>

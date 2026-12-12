@@ -7,6 +7,7 @@ from typing import Optional, Any
 from datetime import datetime, timedelta
 from src.infrastructure.db.init_db import get_db
 from src.infrastructure.db.models.user import User
+from src.infrastructure.db.models.employee import Employee
 from src.infrastructure.db.models.brute_force_log import BruteForceLog
 from src.core.value_objects.password_hash import PasswordHash
 from src.presentation.http.dependencies.auth import get_current_admin
@@ -70,6 +71,18 @@ async def get_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
+    # Данные привязанного сотрудника
+    linked_emp = None
+    if user.linked_employee_id:
+        emp = db.query(Employee).filter(Employee.id == user.linked_employee_id).first()
+        if emp:
+            linked_emp = {
+                "id": emp.id,
+                "full_name": f"{emp.last_name} {emp.first_name} {emp.middle_name}".strip(),
+                "position": emp.position,
+                "department": emp.department.name if emp.department else None,
+            }
+    
     return {
         "id": getattr(user, 'id', None),
         "username": safe_str(getattr(user, 'username', None)),
@@ -79,6 +92,8 @@ async def get_user(
         "role": safe_str(getattr(user, 'role', None)),
         "is_active": getattr(user, 'is_active', False),
         "allowed_ips": json.loads(user.allowed_ips) if user.allowed_ips else None,
+        "linked_employee_id": user.linked_employee_id,
+        "linked_employee": linked_emp,
         "created_at": safe_isoformat(getattr(user, 'created_at', None)),
     }
 
@@ -142,6 +157,7 @@ async def create_user(
         role=user_data.get("role", "user"),
         is_active=user_data.get("is_active", True),
         password_hash=ph,
+        linked_employee_id=user_data.get("linked_employee_id"),
         created_at=datetime.now(),
         updated_at=datetime.now(),
     )
@@ -159,6 +175,7 @@ async def create_user(
         "max_user_id": safe_str(getattr(user, 'max_user_id', None)),
         "role": safe_str(getattr(user, 'role', None)),
         "is_active": getattr(user, 'is_active', False),
+        "linked_employee_id": user.linked_employee_id,
         "created_at": safe_isoformat(getattr(user, 'created_at', None)),
     }
 
@@ -209,10 +226,24 @@ async def update_user(
                 user.allowed_ips = json.dumps(ips, ensure_ascii=False)
             else:
                 user.allowed_ips = None
+        if "linked_employee_id" in user_data:
+            user.linked_employee_id = user_data["linked_employee_id"]
     
     user.updated_at = datetime.now()
     db.commit()
     db.refresh(user)
+    
+    # Данные привязанного сотрудника
+    linked_emp = None
+    if user.linked_employee_id:
+        emp = db.query(Employee).filter(Employee.id == user.linked_employee_id).first()
+        if emp:
+            linked_emp = {
+                "id": emp.id,
+                "full_name": f"{emp.last_name} {emp.first_name} {emp.middle_name}".strip(),
+                "position": emp.position,
+                "department": emp.department.name if emp.department else None,
+            }
     
     return {
         "id": getattr(user, 'id', None),
@@ -223,6 +254,8 @@ async def update_user(
         "role": safe_str(getattr(user, 'role', None)),
         "is_active": getattr(user, 'is_active', False),
         "allowed_ips": json.loads(user.allowed_ips) if user.allowed_ips else None,
+        "linked_employee_id": user.linked_employee_id,
+        "linked_employee": linked_emp,
         "created_at": safe_isoformat(getattr(user, 'created_at', None)),
         "updated_at": safe_isoformat(getattr(user, 'updated_at', None)),
     }

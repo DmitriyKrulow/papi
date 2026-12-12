@@ -52,7 +52,12 @@ class Employee(Base):
     )
 
     department = relationship("Department", back_populates="employees")
-    user = relationship("User", back_populates="employees")
+    user = relationship(
+        "User",
+        foreign_keys="[Employee.user_id]",
+        primaryjoin="Employee.user_id == foreign(User.id)",
+        uselist=False,
+    )
     inventory_checks = relationship("InventoryCheck", foreign_keys="[InventoryCheck.employee_id]", back_populates="assigned_employee")
     room_inventory_prints = relationship("RoomInventoryPrint", back_populates="employee")
 

@@ -36,6 +36,12 @@ class User(Base):
     role = Column(String(50), nullable=False, default="user")
     is_active = Column(Boolean, nullable=False, default=True)
     allowed_ips = Column(Text, nullable=True, comment="JSON-список разрешённых IP для администраторов (whitelist)")
+    
+    # Связь пользователя с сотрудником (один-к-одному)
+    linked_employee_id = Column(
+        Integer, ForeignKey("employees.id"), nullable=True,
+        comment="ID сотрудника, привязанного к пользователю"
+    )
 
     created_at = Column(DateTime, nullable=False, default=datetime.now)
     updated_at = Column(
@@ -46,13 +52,22 @@ class User(Base):
         Index("idx_users_email", "email"),
         Index("idx_users_username", "username"),
         Index("idx_users_created_at", "created_at"),
+        Index("idx_users_linked_employee_id", "linked_employee_id"),
     )
 
     created_repairs = relationship("RepairRequest", foreign_keys="RepairRequest.created_by", back_populates="creator")
     assigned_repairs = relationship("RepairRequest", foreign_keys="RepairRequest.assigned_to", back_populates="assignee")
     inventory_checks = relationship("InventoryCheck", foreign_keys="[InventoryCheck.responsible_id]", back_populates="responsible")
     created_inventory_checks = relationship("InventoryCheck", foreign_keys="[InventoryCheck.created_by]", back_populates="creator")
-    employees = relationship("Employee", back_populates="user")
+    employees = relationship(
+        "Employee",
+        foreign_keys="[Employee.user_id]",
+        primaryjoin="User.id == foreign(Employee.user_id)",
+        uselist=True,
+    )
+    linked_employee = relationship(
+        "Employee", foreign_keys=[linked_employee_id], backref="linked_user"
+    )
     asset_photos = relationship("AssetPhoto", back_populates="uploaded_by_user")
     documents = relationship("Document", foreign_keys="Document.uploaded_by", back_populates="uploader")
     notifications = relationship("Notification", foreign_keys="Notification.user_id", back_populates="user", cascade="all, delete-orphan")

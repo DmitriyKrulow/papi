@@ -14,6 +14,7 @@ class UserBase(BaseModel):
     role: str = Field("user", max_length=50, description="Роль пользователя")
     is_active: bool = Field(True, description="Статус активации")
     allowed_ips: Optional[list[str]] = Field(None, description="Whitelist IP адресов (для администраторов)")
+    linked_employee_id: Optional[int] = Field(None, description="ID сотрудника, привязанного к пользователю")
 
 
 class UserCreate(UserBase):
@@ -29,12 +30,14 @@ class UserUpdate(BaseModel):
     role: Optional[str] = Field(None, max_length=50, description="Роль пользователя")
     is_active: Optional[bool] = Field(None, description="Статус активации")
     allowed_ips: Optional[list[str]] = Field(None, description="Whitelist IP адресов (для администраторов)")
+    linked_employee_id: Optional[int] = Field(None, description="ID сотрудника, привязанного к пользователю")
 
 
 class UserResponse(UserBase):
-    id: int = Field(..., description="ID ????????????")
-    created_at: datetime = Field(..., description="???? ????????")
-    updated_at: datetime = Field(..., description="???? ?????????? ??????????")
+    id: int = Field(..., description="ID пользователя")
+    created_at: datetime = Field(..., description="Дата создания")
+    updated_at: datetime = Field(..., description="Дата последнего обновления")
+    linked_employee: Optional[dict] = Field(None, description="Данные привязанного сотрудника")
 
     model_config = ConfigDict(from_attributes=True)
 

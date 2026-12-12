@@ -10,6 +10,13 @@ interface User {
   phone?: string;
   role: string;
   is_active: boolean;
+  linked_employee_id?: number | null;
+  linked_employee?: {
+    id: number;
+    full_name: string;
+    position?: string;
+    department?: string;
+  } | null;
 }
 
 interface UserToken {

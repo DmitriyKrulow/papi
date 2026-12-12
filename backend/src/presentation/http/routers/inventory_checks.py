@@ -17,6 +17,7 @@ from src.infrastructure.db.models.inventory_check_item import InventoryCheckItem
 from src.infrastructure.db.models.asset import Asset
 from src.infrastructure.db.models.user import User
 from src.infrastructure.db.models.department import Department, Room
+from src.infrastructure.db.models.employee import Employee
 from src.infrastructure.db.models.storage_address import StorageAddress
 from src.infrastructure.db.models.employee import Employee
 from src.presentation.http.dependencies.auth import get_current_user, get_current_admin
@@ -135,12 +136,44 @@ async def list_inventory_checks(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Список всех инвентаризаций"""
+    """Список инвентаризаций.
+    
+    Для администраторов — все инвентаризации.
+    Для обычных пользователей — только те, что касаются их привязанного сотрудника/активов.
+    """
     query = db.query(InventoryCheck).options(
         joinedload(InventoryCheck.creator),
         joinedload(InventoryCheck.responsible),
         joinedload(InventoryCheck.department),
     )
+    
+    # Для не-админов фильтруем по привязанному сотруднику
+    is_admin = (getattr(current_user, "role", None) or "").lower() == "admin"
+    if not is_admin:
+        # Получаем employee_ids пользователя (учитываем linked_employee_id)
+        employee_ids = []
+        if getattr(current_user, "linked_employee_id", None):
+            employee_ids.append(current_user.linked_employee_id)
+        # Также учитываем сотрудников, связанных через Employee.user_id
+        emp_rows = db.query(Employee.id).filter(Employee.user_id == current_user.id).all()
+        for row in emp_rows:
+            if row[0] not in employee_ids:
+                employee_ids.append(row[0])
+        
+        if employee_ids:
+            # Показываем инвентаризации по сотруднику или по подразделению сотрудника
+            query = query.filter(
+                or_(
+                    InventoryCheck.check_type == "by_employee",
+                    InventoryCheck.employee_id.in_(employee_ids),
+                )
+            )
+        else:
+            # Если нет привязки — показываем только full и by_room
+            query = query.filter(
+                InventoryCheck.check_type.in_(["full", "by_room"])
+            )
+    
     if status:
         query = query.filter(InventoryCheck.status == status)
     checks = query.order_by(InventoryCheck.created_at.desc()).all()
@@ -1066,7 +1099,11 @@ async def scan_qr_for_inventory(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Сканирование QR-кода для быстрой отметки актива. При found=True можно изменить помещение и ответственного."""
+    """Сканирование QR-кода для быстрой отметки актива.
+    
+    Для обычных пользователей: найденные активы требуют подтверждения
+    материально ответственным или администратором.
+    """
     inv_check = db.query(InventoryCheck).filter(
         InventoryCheck.id == check_id,
         InventoryCheck.status == "in_progress"
@@ -1093,6 +1130,10 @@ async def scan_qr_for_inventory(
     if not item:
         raise HTTPException(status_code=404, detail="Актив не включен в эту инвентаризацию")
     
+    # Определяем, является ли пользователь администратором или ответственным
+    is_admin = (getattr(current_user, "role", None) or "").lower() == "admin"
+    is_responsible = (getattr(current_user, "role", None) or "").lower() == "responsible"
+    
     # Если уже подтвержден, корректируем счётчики
     if item.result == "found":
         inv_check.found = max(0, inv_check.found - 1)
@@ -1103,10 +1144,20 @@ async def scan_qr_for_inventory(
         item.result = "found"
         inv_check.found += 1
         asset_status = "найден"
+        
+        # Для не-админов: требуем подтверждения
+        if not is_admin and not is_responsible:
+            item.requires_confirmation = True
+            item.approved_by = None
+            item.approved_at = None
+            asset_status = "найден (ожидает подтверждения)"
+        else:
+            item.requires_confirmation = False
     else:
         item.result = "missing"
         inv_check.missing += 1
         asset_status = "отсутствует"
+        item.requires_confirmation = False
     
     item.confirmed_by = current_user.id
     item.confirmed_at = datetime.now()
@@ -1114,7 +1165,7 @@ async def scan_qr_for_inventory(
     # Обновляем актив
     asset.last_inventory_date = datetime.now()
     asset.last_inventory_by_id = current_user.id
-    asset.last_inventory_confirmed = found
+    asset.last_inventory_confirmed = found and (is_admin or is_responsible or not item.requires_confirmation)
     asset.last_inventory_source = 'manual'
 
     # Обновляем помещение и ответственного (только при found=True)
@@ -1147,6 +1198,98 @@ async def scan_qr_for_inventory(
         "remaining": inv_check.total_checked - inv_check.found - inv_check.missing,
         "changes": changes_made if changes_made else None,
     })
+
+
+@router.post("/{check_id}/approve-confirmation/{asset_id}")
+async def approve_found_asset(
+    check_id: int,
+    asset_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Подтверждение найденного актива, отмеченного обычным пользователем.
+    
+    Доступно только администраторам и материально ответственным.
+    """
+    # Проверяем права
+    is_admin = (getattr(current_user, "role", None) or "").lower() == "admin"
+    is_responsible = (getattr(current_user, "role", None) or "").lower() == "responsible"
+    
+    if not is_admin and not is_responsible:
+        raise HTTPException(status_code=403, detail="Только администратор или ответственный может подтверждать")
+    
+    inv_check = db.query(InventoryCheck).filter(
+        InventoryCheck.id == check_id,
+        InventoryCheck.status == "in_progress"
+    ).first()
+    
+    if not inv_check:
+        raise HTTPException(status_code=404, detail="Инвентаризация не найдена или не активна")
+    
+    item = db.query(InventoryCheckItem).filter(
+        InventoryCheckItem.inventory_check_id == check_id,
+        InventoryCheckItem.asset_id == asset_id
+    ).first()
+    
+    if not item:
+        raise HTTPException(status_code=404, detail="Элемент инвентаризации не найден")
+    
+    if not item.requires_confirmation:
+        raise HTTPException(status_code=400, detail="Этот актив не требует подтверждения")
+    
+    # Подтверждаем
+    item.requires_confirmation = False
+    item.approved_by = current_user.id
+    item.approved_at = datetime.now()
+    
+    # Обновляем актив
+    asset = db.query(Asset).filter(Asset.id == asset_id).first()
+    if asset:
+        asset.last_inventory_confirmed = True
+    
+    db.commit()
+    
+    return {
+        "success": True,
+        "message": "Актив подтверждён",
+        "asset_id": asset_id,
+        "inventory_number": asset.inventory_number if asset else "",
+    }
+
+
+@router.get("/{check_id}/pending-confirmations")
+async def get_pending_confirmations(
+    check_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Получить список активов, требующих подтверждения."""
+    is_admin = (getattr(current_user, "role", None) or "").lower() == "admin"
+    is_responsible = (getattr(current_user, "role", None) or "").lower() == "responsible"
+    
+    if not is_admin and not is_responsible:
+        raise HTTPException(status_code=403, detail="Только администратор или ответственный может просматривать")
+    
+    items = db.query(InventoryCheckItem).filter(
+        InventoryCheckItem.inventory_check_id == check_id,
+        InventoryCheckItem.requires_confirmation == True,
+        InventoryCheckItem.result == "found",
+    ).all()
+    
+    result = []
+    for item in items:
+        asset = item.asset
+        result.append({
+            "item_id": item.id,
+            "asset_id": asset.id if asset else None,
+            "inventory_number": asset.inventory_number if asset else "",
+            "name": asset.name if asset else "",
+            "confirmed_by": item.confirmed_by_user.full_name if item.confirmed_by_user else None,
+            "confirmed_at": item.confirmed_at.isoformat() if item.confirmed_at else None,
+            "comment": item.comment,
+        })
+    
+    return {"pending_confirmations": result, "count": len(result)}
 
 
 # ======================================================================

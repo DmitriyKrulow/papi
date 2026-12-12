@@ -18,6 +18,12 @@ export interface NavSection {
   items: NavItem[];
 }
 
+/**
+ * Навигация разделена по ролям:
+ * - "Основное" — доступно всем авторизованным и активным пользователям.
+ *   Для обычных пользователей данные фильтруются по привязанному сотруднику/активам.
+ * - "Управление" — доступно только администраторам.
+ */
 export const useNavSections = (isAdmin: boolean): NavSection[] => [
   {
     title: 'Основное',
@@ -25,10 +31,7 @@ export const useNavSections = (isAdmin: boolean): NavSection[] => [
       { path: '/dashboard', label: 'Дашборд', icon: <LayoutDashboard className="w-5 h-5" /> },
       { path: '/assets', label: 'Активы', icon: <Package className="w-5 h-5" /> },
       { path: '/inventory', label: 'Инвентаризация', icon: <ClipboardList className="w-5 h-5" /> },
-      { path: '/marking', label: 'Маркировка', icon: <Tag className="w-5 h-5" /> },
-      { path: '/reports', label: 'Отчёты', icon: <BarChart3 className="w-5 h-5" /> },
       { path: '/repairs', label: 'Ремонты', icon: <Wrench className="w-5 h-5" /> },
-      { path: '/schedule', label: 'Расписание', icon: <Calendar className="w-5 h-5" /> },
       { path: '/notifications', label: 'Уведомления', icon: <Bell className="w-5 h-5" /> },
     ],
   },
@@ -36,6 +39,9 @@ export const useNavSections = (isAdmin: boolean): NavSection[] => [
     title: 'Управление',
     items: isAdmin ? [
       { path: '/admin', label: 'Панель управления', icon: <Settings className="w-5 h-5" /> },
+      { path: '/marking', label: 'Маркировка', icon: <Tag className="w-5 h-5" /> },
+      { path: '/reports', label: 'Отчёты', icon: <BarChart3 className="w-5 h-5" /> },
+      { path: '/schedule', label: 'Расписание', icon: <Calendar className="w-5 h-5" /> },
       { path: '/norms', label: 'Положенность', icon: <ClipboardList className="w-5 h-5" /> },
       { path: '/warehouse', label: 'Склад', icon: <Boxes className="w-5 h-5" /> },
       { path: '/audit', label: 'Журнал аудита', icon: <FileText className="w-5 h-5" /> },

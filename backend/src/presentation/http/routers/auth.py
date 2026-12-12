@@ -239,6 +239,21 @@ def get_me(current_user: User = Depends(get_current_user)):
     import logging
     logger = logging.getLogger(__name__)
     logger.info(f"[Auth] get_me called for user: {current_user.username}")
+    
+    # Prepare linked_employee data
+    linked_employee_data = None
+    if current_user.linked_employee:
+        emp = current_user.linked_employee
+        linked_employee_data = {
+            "id": emp.id,
+            "first_name": emp.first_name,
+            "last_name": emp.last_name,
+            "middle_name": emp.middle_name or "",
+            "full_name": f"{emp.last_name} {emp.first_name} {emp.middle_name}".strip() if emp.middle_name else f"{emp.last_name} {emp.first_name}",
+            "position": emp.position or "",
+            "department_name": emp.department.name if emp.department else "",
+        }
+    
     return UserResponse(
         id=current_user.id,
         username=current_user.username,
@@ -247,6 +262,8 @@ def get_me(current_user: User = Depends(get_current_user)):
         phone=current_user.phone,
         role=current_user.role,
         is_active=current_user.is_active,
+        linked_employee_id=current_user.linked_employee_id,
+        linked_employee=linked_employee_data,
         created_at=current_user.created_at,
         updated_at=current_user.updated_at,
     )

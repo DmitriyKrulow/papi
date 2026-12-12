@@ -117,7 +117,7 @@ def get_or_create_admin() -> User:
             full_name="Administrator",
             role="admin",
             is_active=True,
-            password_hash=PasswordHash.hash("admin123"),
+            password_hash=str(PasswordHash.from_plain_password("admin123")),
         )
         db.add(admin)
         db.commit()

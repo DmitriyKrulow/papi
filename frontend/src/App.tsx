@@ -199,9 +199,9 @@ function App() {
                 </PrivateRoute>
               } />
 <Route path="/reports" element={
-                <PrivateRoute>
+                <AdminRoute>
                   <Reports />
-                </PrivateRoute>
+                </AdminRoute>
               } />
               <Route path="/inventory" element={
                 <PrivateRoute>
@@ -218,10 +218,11 @@ function App() {
                   <InventoryAssetMobile />
                 </PrivateRoute>
               } />
+              {/* Маркировка — доступна только администраторам (перенесено в "Управление") */}
               <Route path="/marking" element={
-                <PrivateRoute>
+                <AdminRoute>
                   <Marking />
-                </PrivateRoute>
+                </AdminRoute>
               } />
               
               {/* Маршруты для заявок на ремонт */}
@@ -279,11 +280,11 @@ function App() {
                 </PrivateRoute>
               } />
               
-              {/* Календарь событий — доступен всем авторизованным пользователям */}
+              {/* Календарь событий — доступен только администраторам (перенесено в "Управление") */}
               <Route path="/schedule" element={
-                <PrivateRoute>
+                <AdminRoute>
                   <SchedulePage />
-                </PrivateRoute>
+                </AdminRoute>
               } />
               
               {/* Аналитика поломок */}

@@ -23,6 +23,11 @@ from src.infrastructure.db.models.asset_type_config import AssetTypeConfig
 from src.infrastructure.db.models.department import Department
 from src.infrastructure.db.models.employee import Employee
 from src.core.services.audit_service import AuditService, AuditAction
+from src.core.services.asset_scope import (
+    apply_asset_scope,
+    asset_is_visible,
+    get_asset_scope,
+)
 from src.shared.utils import get_frontend_url
 
 router = APIRouter(prefix="/assets", tags=["assets"])
@@ -172,13 +177,18 @@ async def list_assets(
     empty_purchase_date: bool = Query(False),
     empty_warranty_expiry: bool = Query(False),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Получить список активов с пагинацией и фильтрацией.
     Фильтры и сортировка применяются на сервере ко ВСЕМ активам.
+    Не-администраторам видны только закреплённые за ними активы.
     """
     try:
         query = db.query(Asset).options(joinedload(Asset.asset_type_config))
+
+        # Область видимости: для не-админов — только своё имущество
+        query = apply_asset_scope(query, get_asset_scope(db, current_user))
         
         if not include_hidden:
             query = query.filter(Asset.is_active == True)
@@ -331,15 +341,19 @@ async def list_assets(
 async def get_asset(
     asset_id: int,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
-    Получить актив по ID.
+    Получить актив по ID. Не-администраторам видны только закреплённые за ними активы.
     """
     try:
         asset = db.query(Asset).options(joinedload(Asset.asset_type_config)).filter(Asset.id == asset_id).first()
         if not asset:
             raise HTTPException(status_code=404, detail="Asset not found")
-        
+
+        if not asset_is_visible(db, asset, current_user):
+            raise HTTPException(status_code=403, detail="Актив закреплён за другим работником")
+
         return asset_to_dict(asset, db)
         
     except HTTPException:
@@ -466,12 +480,15 @@ async def update_asset(
     current_user: User = Depends(get_current_user),
 ):
     """
-    Обновить актив.
+    Обновить актив. Не-администраторам доступно только закреплённое за ними имущество.
     """
     try:
         asset = db.query(Asset).filter(Asset.id == asset_id).first()
         if not asset:
             raise HTTPException(status_code=404, detail="Asset not found")
+
+        if not asset_is_visible(db, asset, current_user):
+            raise HTTPException(status_code=403, detail="Актив закреплён за другим работником")
         
         # Преобразуем даты
         if "purchase_date" in asset_data and asset_data["purchase_date"]:
@@ -619,6 +636,9 @@ async def delete_asset(
         asset = db.query(Asset).filter(Asset.id == asset_id).first()
         if not asset:
             raise HTTPException(status_code=404, detail="Asset not found")
+
+        if not asset_is_visible(db, asset, current_user):
+            raise HTTPException(status_code=403, detail="Актив закреплён за другим работником")
         
         # Сохраняем для аудита
         old_snapshot = {

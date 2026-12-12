@@ -34,6 +34,12 @@ class InventoryCheckItem(Base):
     confirmed_by = Column(Integer, ForeignKey("users.id"), nullable=True)
     confirmed_at = Column(DateTime, nullable=True)
 
+    # Отметка «найдено», сделанная работником, требует подтверждения
+    # материально ответственного или администратора
+    requires_confirmation = Column(Boolean, nullable=False, default=False)
+    approved_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    approved_at = Column(DateTime, nullable=True)
+
     created_at = Column(DateTime, nullable=False, default=datetime.now)
 
     __table_args__ = (
@@ -47,6 +53,7 @@ class InventoryCheckItem(Base):
     inventory_check = relationship("InventoryCheck", back_populates="items")
     asset = relationship("Asset", back_populates="inventory_check_items")
     confirmed_by_user = relationship("User", foreign_keys=[confirmed_by])
+    approved_by_user = relationship("User", foreign_keys=[approved_by])
 
     def __repr__(self) -> str:
         return f"<InventoryCheckItem(check_id={self.inventory_check_id}, asset_id={self.asset_id}, result='{self.result}')>"

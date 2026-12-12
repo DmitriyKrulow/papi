@@ -10,6 +10,7 @@ from src.infrastructure.db.init_db import get_db
 from src.infrastructure.db.models.repair_request import RepairRequest, RepairStatus, RepairPriority
 from src.infrastructure.db.models.repair_template import RepairTemplate
 from src.infrastructure.db.models.asset import Asset
+from src.infrastructure.db.models.employee import Employee
 from src.infrastructure.db.models.user import User
 from src.presentation.http.dependencies.auth import get_current_user
 from src.presentation.http.schemas.repairs import (
@@ -224,6 +225,28 @@ def create_repair(
     asset = db.query(Asset).filter(Asset.id == repair.asset_id).first()
     if not asset:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Asset not found")
+    
+    # Проверяем, что актив принадлежит пользователю (привязан к его сотруднику)
+    is_admin = (getattr(current_user, "role", None) or "").lower() == "admin"
+    is_responsible = (getattr(current_user, "role", None) or "").lower() == "responsible"
+    
+    if not is_admin and not is_responsible:
+        # Получаем employee_ids пользователя
+        user_employee_ids = []
+        if getattr(current_user, "linked_employee_id", None):
+            user_employee_ids.append(current_user.linked_employee_id)
+        emp_rows = db.query(Employee.id).filter(Employee.user_id == current_user.id).all()
+        for row in emp_rows:
+            if row[0] not in user_employee_ids:
+                user_employee_ids.append(row[0])
+        
+        # Проверяем, что актив привязан к одному из employee_ids пользователя
+        if user_employee_ids and asset.employee_id not in user_employee_ids:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Можно создавать заявки на ремонт только закреплённого за вами имущества"
+            )
+        # Если user_employee_ids пуст — актив не привязан ни к кому, разрешаем (как раньше)
     
     db_repair = RepairRequest(
         asset_id=repair.asset_id,

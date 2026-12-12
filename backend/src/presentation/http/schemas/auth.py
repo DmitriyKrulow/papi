@@ -14,6 +14,7 @@ class UserBase(BaseModel):
     department: Optional[str] = Field(None, max_length=255, description="Department")
     role: str = Field("user", max_length=50, description="User role")
     is_active: bool = Field(True, description="Is user active")
+    linked_employee_id: Optional[int] = Field(None, description="ID of linked employee")
 
 
 def _validate_password(value: str) -> str:
@@ -44,12 +45,14 @@ class UserUpdate(BaseModel):
     department: Optional[str] = Field(None, max_length=255, description="Department")
     role: Optional[str] = Field(None, max_length=50, description="User role")
     is_active: Optional[bool] = Field(None, description="Is user active")
+    linked_employee_id: Optional[int] = Field(None, description="ID of linked employee")
 
 
 class UserResponse(UserBase):
     id: int = Field(..., description="User ID")
     created_at: datetime = Field(..., description="Created timestamp")
     updated_at: datetime = Field(..., description="Last updated timestamp")
+    linked_employee: Optional[dict] = Field(None, description="Linked employee data")
 
 
 class UserLogin(BaseModel):
