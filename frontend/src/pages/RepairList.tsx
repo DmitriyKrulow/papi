@@ -16,6 +16,8 @@ const RepairList: React.FC = () => {
     repair.asset_id.toString().includes(searchTerm)
   );
 
+  console.log('[RepairList] repairs:', repairs.map(r => ({ id: r.id, title: r.title, asset_name: r.asset_name, asset_id: r.asset_id })));
+
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
       completed: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
@@ -99,9 +101,9 @@ const RepairList: React.FC = () => {
                         {repair.title}
                       </Link>
                     </p>
-                    <div className="mt-1 flex items-center text-sm text-gray-500 dark:text-gray-400">
-                      <span className="mr-2">Актив № {repair.asset_id}</span>
-                      <span className="mx-2">•</span>
+                    <div className="mt-1 flex items-center text-sm text-gray-500 dark:text-gray-400 flex-wrap gap-x-2">
+                      <span className="truncate">{repair.asset_name || `Актив № ${repair.asset_id}`}</span>
+                      <span className="mx-1">•</span>
                       <span>Создано: {new Date(repair.created_at).toLocaleDateString('ru-RU')}</span>
                     </div>
                   </div>

@@ -341,26 +341,35 @@ const TopBar = () => {
           {/* Navigation sections */}
           {isAuthenticated && (
             <>
-              {navSections.map(section => (
-                <div key={section.title}>
-                  <div className="px-2 py-1 text-xs font-semibold text-gray-400 dark:text-gray-600 uppercase tracking-wider">
-                    {section.title}
+              {navSections.map(section => {
+                // Фильтрация по ролям: admin видит всё, mor видит только items без userRole или с userRole: 'mor'
+                const items = section.items.filter(i => {
+                  if (i.adminOnly && !isAdmin) return false;
+                  if (i.userRole && !isAdmin && i.userRole !== 'mor') return false;
+                  return true;
+                });
+                if (items.length === 0) return null;
+                return (
+                  <div key={section.title}>
+                    <div className="px-2 py-1 text-xs font-semibold text-gray-400 dark:text-gray-600 uppercase tracking-wider">
+                      {section.title}
+                    </div>
+                    <div className="space-y-0.5">
+                      {items.map(item => (
+                        <Link
+                          key={item.path}
+                          to={item.path}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="block px-3 py-2 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-gray-700 dark:text-gray-300 flex items-center gap-2"
+                        >
+                          <span className="flex-shrink-0">{item.icon}</span>
+                          <span>{item.label}</span>
+                        </Link>
+                      ))}
+                    </div>
                   </div>
-                  <div className="space-y-0.5">
-                    {section.items.map(item => (
-                      <Link
-                        key={item.path}
-                        to={item.path}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="block px-3 py-2 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-gray-700 dark:text-gray-300 flex items-center gap-2"
-                      >
-                        <span className="flex-shrink-0">{item.icon}</span>
-                        <span>{item.label}</span>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </>
           )}
 

@@ -15,6 +15,9 @@ import DisposalPage from './DisposalPage';
 import SchedulePage from './SchedulePage';
 import ReconciliationPage from './ReconciliationPage';
 import RoomInventoryPrint from './RoomInventoryPrint';
+import AssetsDataPanel from './AssetsDataPanel';
+import AuditLog from './AuditLog';
+import Warehouse from './Warehouse';
 
 interface TreeDepartment {
   id: number;
@@ -114,7 +117,7 @@ interface RoomFormData {
   building: string;
 }
 
-type TabId = 'users' | 'placements' | 'employees' | 'password-requests' | 'notifications' | 'http-settings' | 'rfid-keys' | 'handovers' | 'analytics' | 'disposal' | 'schedule' | 'reconciliation' | 'regulatory' | 'import-export' | 'inventory-prints';
+type TabId = 'users' | 'placements' | 'employees' | 'password-requests' | 'notifications' | 'http-settings' | 'rfid-keys' | 'handovers' | 'analytics' | 'disposal' | 'schedule' | 'reconciliation' | 'regulatory' | 'import-export' | 'inventory-prints' | 'assets-data' | 'warehouse' | 'audit';
 
 interface NavSection {
   title: string;
@@ -131,6 +134,7 @@ const navSections: NavSection[] = [
       { id: 'employees', label: 'Сотрудники', icon: '👤' },
       { id: 'placements', label: 'Размещения', icon: '🏢' },
       { id: 'inventory-prints', label: 'Описи', icon: '📋' },
+      { id: 'assets-data', label: 'Данные для активов', icon: '🗄️' },
       { id: 'import-export', label: 'Импорт/Экспорт', icon: '📥' },
     ],
   },
@@ -160,6 +164,14 @@ const navSections: NavSection[] = [
       { id: 'schedule', label: 'Календарь', icon: '📅' },
       { id: 'reconciliation', label: 'Сверка', icon: '🔄' },
       { id: 'regulatory', label: 'Документы', icon: '📜' },
+    ],
+  },
+  {
+    title: 'Система',
+    icon: '🖥️',
+    items: [
+      { id: 'warehouse', label: 'Склад', icon: '📦' },
+      { id: 'audit', label: 'Журнал аудита', icon: '📋' },
     ],
   },
 ];
@@ -2058,6 +2070,9 @@ const AdminPanel: React.FC = () => {
           {activeTab === 'regulatory' && <RegulatoryPage />}
           {activeTab === 'import-export' && <AssetsImportExport />}
           {activeTab === 'inventory-prints' && <RoomInventoryPrint />}
+          {activeTab === 'assets-data' && <AssetsDataPanel />}
+          {activeTab === 'warehouse' && <Warehouse />}
+          {activeTab === 'audit' && <AuditLog />}
           </div>
       </main>
     </div>

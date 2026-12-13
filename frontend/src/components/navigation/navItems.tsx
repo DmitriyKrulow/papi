@@ -6,11 +6,15 @@ import {
   Printer, TrendingUp, FileCheck, Scale, X, Boxes,
 } from 'lucide-react';
 
+/** Роли пользователей для навигации */
+export type UserNavType = 'mor' | 'admin';
+
 export interface NavItem {
   path: string;
   label: string;
   icon: ReactNode;
-  adminOnly?: boolean;
+  /** Какая роль видит этот пункт: 'mor' — материально ответственные, 'admin' — администраторы */
+  userRole?: UserNavType;
 }
 
 export interface NavSection {
@@ -22,7 +26,10 @@ export interface NavSection {
  * Навигация разделена по ролям:
  * - "Основное" — доступно всем авторизованным и активным пользователям.
  *   Для обычных пользователей данные фильтруются по привязанному сотруднику/активам.
- * - "Управление" — доступно только администраторам.
+ * - "Имущество" — доступно всем, но пункты разделены по ролям:
+ *   · MOR-пользователи (материально ответственные): Маркировка, Отчёты, Расписание, Аналитика, Списание, Описи, Передачи
+ *   · Администраторы: все пункты из MOR + дополнительные
+ * - "Управление" — доступно только администраторам (Панель управления, Положенность, Склад, Журнал аудита и т.д.)
  */
 export const useNavSections = (isAdmin: boolean): NavSection[] => [
   {
@@ -36,20 +43,30 @@ export const useNavSections = (isAdmin: boolean): NavSection[] => [
     ],
   },
   {
+    title: 'Имущество',
+    items: [
+      // Маркировка — для всех
+      { path: '/marking', label: 'Маркировка', icon: <Tag className="w-5 h-5" /> },
+      // Отчёты — для всех
+      { path: '/reports', label: 'Отчёты', icon: <BarChart3 className="w-5 h-5" /> },
+      // Расписание — для всех
+      { path: '/schedule', label: 'Расписание', icon: <Calendar className="w-5 h-5" /> },
+      // Аналитика — для всех
+      { path: '/analytics', label: 'Аналитика', icon: <TrendingUp className="w-5 h-5" /> },
+      // Списание — для всех
+      { path: '/disposal', label: 'Списание', icon: <X className="w-5 h-5" /> },
+      // Описи — только для MOR и админов
+      { path: '/room-inventory-print', label: 'Описи', icon: <Printer className="w-5 h-5" />, userRole: 'mor' },
+      // Передачи — только для MOR и админов
+      { path: '/reconciliation', label: 'Передачи', icon: <FileCheck className="w-5 h-5" />, userRole: 'mor' },
+    ],
+  },
+  {
     title: 'Управление',
     items: isAdmin ? [
       { path: '/admin', label: 'Панель управления', icon: <Settings className="w-5 h-5" /> },
-      { path: '/marking', label: 'Маркировка', icon: <Tag className="w-5 h-5" /> },
-      { path: '/reports', label: 'Отчёты', icon: <BarChart3 className="w-5 h-5" /> },
-      { path: '/schedule', label: 'Расписание', icon: <Calendar className="w-5 h-5" /> },
       { path: '/norms', label: 'Положенность', icon: <ClipboardList className="w-5 h-5" /> },
-      { path: '/warehouse', label: 'Склад', icon: <Boxes className="w-5 h-5" /> },
-      { path: '/audit', label: 'Журнал аудита', icon: <FileText className="w-5 h-5" /> },
-      { path: '/analytics', label: 'Аналитика', icon: <TrendingUp className="w-5 h-5" /> },
-      { path: '/disposal', label: 'Списание', icon: <X className="w-5 h-5" /> },
       { path: '/regulatory', label: 'Документы', icon: <Scale className="w-5 h-5" /> },
-      { path: '/reconciliation', label: 'Сверка', icon: <FileCheck className="w-5 h-5" /> },
-      { path: '/room-inventory-print', label: 'Печать описи', icon: <Printer className="w-5 h-5" /> },
     ] : [],
   },
 ];

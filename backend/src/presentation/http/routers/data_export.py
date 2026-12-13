@@ -4,15 +4,19 @@ import base64
 import json
 import logging
 import os
+import zipfile
 from datetime import datetime
+from decimal import Decimal
 from io import BytesIO
 from typing import List, Dict, Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import text
+import openpyxl
 
+from src.core.services.data_archive import build_archive, restore_archive
 from src.infrastructure.db.init_db import get_db
 from src.infrastructure.db.models.department import Department, Room
 from src.infrastructure.db.models.employee import Employee
@@ -766,4 +770,60 @@ async def import_all_data(
     except Exception as e:
         db.rollback()
         logger.error(f"[DataImport] Import failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# Полный архив: .xlsx со всеми сущностями + файлы документов
+# ============================================================================
+
+@router.get("/export/archive")
+async def export_data_archive(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_admin),
+):
+    """Выгрузить полный архив данных: .xlsx со всеми таблицами и файлы документов."""
+    try:
+        logger.info(f"[DataArchive] Экспорт архива пользователем: {current_user.username}")
+        payload = build_archive(db)
+        filename = f"papi_archive_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
+
+        return StreamingResponse(
+            iter([payload]),
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except Exception as e:
+        logger.error(f"[DataArchive] Экспорт архива не удался: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/import/archive")
+async def import_data_archive(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_admin),
+):
+    """Полностью восстановить данные системы из ZIP-архива экспорта."""
+    if not (file.filename or "").lower().endswith(".zip"):
+        raise HTTPException(status_code=400, detail="Ожидается ZIP-архив экспорта")
+
+    payload = await file.read()
+    if not payload:
+        raise HTTPException(status_code=400, detail="Файл пуст")
+
+    try:
+        logger.info(f"[DataArchive] Импорт архива пользователем: {current_user.username}")
+        stats = restore_archive(db, payload)
+        return {
+            "message": "Данные восстановлены из архива",
+            "tables": stats.get("tables", 0),
+            "files_restored": stats.get("files_restored", 0),
+            "stats": stats,
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        db.rollback()
+        logger.error(f"[DataArchive] Импорт архива не удался: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))

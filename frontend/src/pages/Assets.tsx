@@ -346,6 +346,8 @@ const Assets: React.FC = () => {
     }
   };
 const isAdmin = getUserRole() === UserRole.ADMIN;
+const isResponsible = getUserRole() === 'responsible';
+const canManageAssets = isAdmin || isResponsible;
   const [showHidden, setShowHidden] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -558,125 +560,6 @@ const isAdmin = getUserRole() === UserRole.ADMIN;
       }
     } catch {
       toast.error('Ошибка соединения с сервером');
-    }
-  };
-
-  const handleRestoreFromExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
-    if (!(await confirm({
-      title: 'Восстановление из Excel',
-      message: 'ВНИМАНИЕ! Все текущие активы будут удалены и заменены данными из файла. Продолжить?',
-      confirmText: 'Продолжить',
-      confirmVariant: 'danger',
-    }))) {
-      return;
-    }
-    
-    try {
-      const token = await getToken();
-      const response = await fetch('/api/admin/assets/restore-from-excel', {
-        method: 'POST',
-        headers: {
-          'Authorization': token ? `Bearer ${token}` : '',
-        },
-        body: file,
-      });
-      
- if (response.ok) {
-        const result = await response.json();
-        toast.success(`База восстановлена: удалено ${result.deleted}, создано ${result.created}`);
-        fetchData(); // Перезагрузить вспомогательные данные
-        setRefreshKey(k => k + 1); // Принудительно перезагрузить список активов
-      }
-    } catch (err: any) {
-      toast.error('Ошибка соединения с сервером');
-    } finally {
-      e.target.value = ''; // Сбросить input
-    }
-  };
-
-  const handleExportAll = async () => {
-    try {
-      const token = await getToken();
-      const response = await fetch('/api/admin/data/export/all', {
-        headers: { 'Authorization': token ? `Bearer ${token}` : '' },
-      });
-      if (response.ok) {
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `papi_full_export_${new Date().toISOString().split('T')[0]}.json`;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-        toast.success('Полный экспорт завершен');
-      } else {
-        toast.error('Ошибка экспорта');
-      }
-    } catch {
-      toast.error('Ошибка соединения с сервером');
-    }
-  };
-
-  const handleImportAll = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
-    if (!(await confirm({
-      title: 'Полный импорт данных',
-      message: 'ВНИМАНИЕ! Все текущие данные системы (подразделения, помещения, сотрудники, активы) будут удалены и заменены данными из файла. Продолжить?',
-      confirmText: 'Продолжить',
-      confirmVariant: 'danger',
-    }))) {
-      return;
-    }
-    
-    try {
-      const token = await getToken();
-      if (!token) {
-        toast.error('Не авторизованы. Перезайдите в систему.');
-        return;
-      }
-      
-      const response = await fetch('/api/admin/data/import/all', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/json',
-        },
-        body: file,
-      });
-      
-      if (response.status === 401) {
-        toast.error('Токен авторизации истёк. Перезайдите в систему.');
-        localStorage.removeItem('token');
-        window.location.href = '/login';
-        return;
-      }
-      
-      if (response.ok) {
-        const result = await response.json();
-        toast.success(`Данные восстановлены: импортировано ${result.imported}, пропущено ${result.skipped}`);
-        fetchData();
-        setRefreshKey(k => k + 1);
-      } else {
-        let errorMsg = 'Ошибка импорта';
-        try {
-          const error = await response.json();
-          errorMsg = error.detail || errorMsg;
-        } catch {
-          errorMsg = `Ошибка ${response.status}: ${response.statusText}`;
-        }
-        toast.error(errorMsg);
-      }
-    } catch (err: any) {
-      toast.error('Ошибка соединения с сервером: ' + (err.message || 'Неизвестная ошибка'));
-    } finally {
-      e.target.value = '';
     }
   };
 
@@ -968,70 +851,30 @@ const handleEditClick = (asset: Asset) => {
           <p className="text-sm text-gray-500 mt-1">Всего: {totalAssets} в базе</p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <button
-            onClick={() => navigate('/assets/create')}
-            className="bg-brand-500 text-white px-4 py-2 rounded-card-sm hover:bg-brand-600 transition flex items-center gap-2 whitespace-nowrap shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            Добавить
-          </button>
-          <button
-            onClick={() => setIsImportModalOpen(true)}
-            className="bg-white text-gray-700 border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-50 transition flex items-center gap-2 whitespace-nowrap"
-          >
-            <Upload className="w-4 h-4" />
-            Импорт
-          </button>
-          <button
-            onClick={handleExport}
-            className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition flex items-center gap-2 whitespace-nowrap shadow-sm"
-          >
-            <Download className="w-4 h-4" />
-            Экспорт
-          </button>
-          {isAdmin && (
+          {canManageAssets && (
             <>
-              <input
-                type="file"
-                id="restore-file"
-                accept=".xlsx,.xls"
-                onChange={handleRestoreFromExcel}
-                className="hidden"
-              />
               <button
-                onClick={() => document.getElementById('restore-file')?.click()}
-                className="bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 transition flex items-center gap-2 whitespace-nowrap shadow-sm"
+                onClick={() => navigate('/assets/create')}
+                className="bg-brand-500 text-white px-4 py-2 rounded-card-sm hover:bg-brand-600 transition flex items-center gap-2 whitespace-nowrap shadow-sm"
               >
-                <RefreshCw className="w-4 h-4" />
-                Восстановить из файла
+                <Plus className="w-4 h-4" />
+                Добавить
               </button>
-            </>
-          )}
-          {isAdmin && (
-            <div className="hidden sm:flex items-center gap-2">
-              <div className="h-6 w-px bg-gray-300 dark:bg-gray-600" />
               <button
-                onClick={handleExportAll}
-                className="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition flex items-center gap-2 whitespace-nowrap shadow-sm"
-              >
-                <Download className="w-4 h-4" />
-                Экспорт всех данных
-              </button>
-              <input
-                type="file"
-                id="import-all-file"
-                accept=".json"
-                onChange={handleImportAll}
-                className="hidden"
-              />
-              <button
-                onClick={() => document.getElementById('import-all-file')?.click()}
-                className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition flex items-center gap-2 whitespace-nowrap shadow-sm"
+                onClick={() => setIsImportModalOpen(true)}
+                className="bg-white text-gray-700 border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-50 transition flex items-center gap-2 whitespace-nowrap"
               >
                 <Upload className="w-4 h-4" />
-                Импорт всех данных
+                Импорт из описей
               </button>
-            </div>
+              <button
+                onClick={handleExport}
+                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition flex items-center gap-2 whitespace-nowrap shadow-sm"
+              >
+                <Download className="w-4 h-4" />
+                Экспорт
+              </button>
+            </>
           )}
         </div>
       </div>

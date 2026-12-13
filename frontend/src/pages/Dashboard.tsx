@@ -6,7 +6,7 @@ import ErrorState from '../components/common/ErrorState';
 import {
   ClipboardCheck, CheckCircle2, Clock, Loader2, Wrench, TrendingUp,
   Package, Building2, AlertTriangle, ArrowRight,
-  FileCheck, Hammer, DollarSign, Eye, Database,
+  FileCheck, Hammer, DollarSign, Eye, Database, FileText,
 } from 'lucide-react';
 
 interface Stats {
@@ -60,6 +60,15 @@ interface InventoryCheck {
   items?: InventoryCheckItem[];
 }
 
+interface DashboardDoc {
+  id: number;
+  title: string;
+  doc_type: string;
+  document_number: string;
+  document_date: string;
+  is_published: boolean;
+}
+
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
@@ -71,6 +80,7 @@ const Dashboard: React.FC = () => {
   const [activeInventory, setActiveInventory] = useState<InventoryCheck | null>(null);
   const [inventoryLoading, setInventoryLoading] = useState(false);
   const [repairStats, setRepairStats] = useState<RepairStats | null>(null);
+  const [documents, setDocuments] = useState<DashboardDoc[]>([]);
 
   const fetchData = useCallback(async () => {
     try {
@@ -120,6 +130,19 @@ const Dashboard: React.FC = () => {
         }
       } catch {
         // Repair stats not available — не критично, скрываем блок
+      }
+
+      // Загрузка документов
+      try {
+        const docsResponse = await fetch('/api/regulatory/documents', {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+        });
+        if (docsResponse.ok) {
+          const docsData = await docsResponse.json();
+          setDocuments(docsData.documents || []);
+        }
+      } catch {
+        // Documents not available — не критично
       }
     } catch (err) {
       console.error('Dashboard fetch error:', err);
@@ -506,6 +529,72 @@ const Dashboard: React.FC = () => {
                 </div>
               </div>
             </button>
+          </div>
+
+          {/* Документы */}
+          <div className="mt-6">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-2">
+                <FileText className="w-4 h-4 text-brand-500 dark:text-accent-400" />
+                Документы
+              </h3>
+              <button
+                onClick={() => navigate('/regulatory')}
+                className="text-xs text-brand-600 dark:text-accent-400 hover:underline flex items-center gap-1"
+              >
+                Все документы <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+            {documents.length === 0 ? (
+              <div className="text-center py-8 bg-gray-50 dark:bg-gray-800/50 rounded-card-sm border border-dashed border-gray-200 dark:border-gray-700">
+                <FileText className="w-8 h-8 text-gray-300 dark:text-gray-600 mx-auto mb-2" />
+                <p className="text-sm text-gray-500 dark:text-gray-400">Документов пока нет</p>
+                <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Создайте документ в разделе «Управление → Документы»</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {documents.slice(0, 6).map((doc) => {
+                  const typeConfig: Record<string, { label: string; icon: string; bg: string }> = {
+                    equipment_standard: { label: 'Норматив оснащения', icon: '📋', bg: 'bg-blue-50 dark:bg-blue-900/20' },
+                    job_description: { label: 'Должностная инструкция', icon: '📄', bg: 'bg-green-50 dark:bg-green-900/20' },
+                    responsibility: { label: 'Ответственность', icon: '⚖️', bg: 'bg-purple-50 dark:bg-purple-900/20' },
+                    inventory_procedure: { label: 'Порядок инвентаризации', icon: '📝', bg: 'bg-yellow-50 dark:bg-yellow-900/20' },
+                    disposal_procedure: { label: 'Порядок списания', icon: '🗑️', bg: 'bg-red-50 dark:bg-red-900/20' },
+                  };
+                  const config = typeConfig[doc.doc_type] || { label: doc.doc_type, icon: '📎', bg: 'bg-gray-50 dark:bg-gray-800' };
+                  
+                  return (
+                    <button
+                      key={doc.id}
+                      onClick={() => navigate('/regulatory')}
+                      className="card-modern p-4 text-left hover:border-brand-200 dark:hover:border-brand-700 active:scale-[0.98] transition-all group"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className={`p-2 rounded-card-sm ${config.bg}`}>
+                          <span className="text-lg">{config.icon}</span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-gray-900 dark:text-gray-100 text-sm truncate group-hover:text-brand-600 dark:group-hover:text-accent-400 transition-colors">
+                            {doc.title}
+                          </p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                            {config.label}
+                          </p>
+                          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                            {doc.document_number} • {doc.document_date}
+                          </p>
+                          {doc.is_published && (
+                            <span className="inline-block mt-1.5 px-2 py-0.5 text-xs rounded-full bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">
+                              Опубликован
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </main>
       )}

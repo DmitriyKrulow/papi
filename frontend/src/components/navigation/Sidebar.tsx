@@ -48,6 +48,9 @@ const Sidebar = () => {
 
   const renderNavItem = (item: NavItem) => {
     if (item.adminOnly && !isAdmin) return null;
+    // Скрываем пункты, недоступные для текущей роли
+    // admin видит всё, mor видит только items без userRole или с userRole: 'mor'
+    if (item.userRole && !isAdmin && item.userRole !== 'mor') return null;
 
     return (
       <Link
@@ -81,7 +84,12 @@ const Sidebar = () => {
       {/* Nav items */}
       <nav className="flex-1 overflow-y-auto overflow-x-hidden p-2 space-y-1 sidebar-nav">
         {navSections.map(section => {
-          const items = section.items.filter(i => !i.adminOnly || isAdmin);
+          // Фильтрация: admin видит всё, mor видит items без userRole или с userRole: 'mor'
+          const items = section.items.filter(i => {
+            if (i.adminOnly && !isAdmin) return false;
+            if (i.userRole && !isAdmin && i.userRole !== 'mor') return false;
+            return true;
+          });
           if (items.length === 0) return null;
           return (
             <div key={section.title}>

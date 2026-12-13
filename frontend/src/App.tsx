@@ -199,9 +199,9 @@ function App() {
                 </PrivateRoute>
               } />
 <Route path="/reports" element={
-                <AdminRoute>
+                <PrivateRoute>
                   <Reports />
-                </AdminRoute>
+                </PrivateRoute>
               } />
               <Route path="/inventory" element={
                 <PrivateRoute>
@@ -218,11 +218,11 @@ function App() {
                   <InventoryAssetMobile />
                 </PrivateRoute>
               } />
-              {/* Маркировка — доступна только администраторам (перенесено в "Управление") */}
+              {/* Маркировка — доступна всем авторизованным пользователям (перенесено в "Имущество") */}
               <Route path="/marking" element={
-                <AdminRoute>
+                <PrivateRoute>
                   <Marking />
-                </AdminRoute>
+                </PrivateRoute>
               } />
               
               {/* Маршруты для заявок на ремонт */}
@@ -266,7 +266,7 @@ function App() {
                 </AdminRoute>
               } />
               
-              {/* Журнал аудита (только админ) */}
+              {/* Журнал аудита (только админ, раздел "Управление") */}
               <Route path="/audit" element={
                 <AdminRoute>
                   <AuditLog />
@@ -280,49 +280,49 @@ function App() {
                 </PrivateRoute>
               } />
               
-              {/* Календарь событий — доступен только администраторам (перенесено в "Управление") */}
+              {/* Календарь событий — доступен всем авторизованным пользователям (перенесено в "Имущество") */}
               <Route path="/schedule" element={
-                <AdminRoute>
+                <PrivateRoute>
                   <SchedulePage />
-                </AdminRoute>
+                </PrivateRoute>
               } />
               
-              {/* Аналитика поломок */}
+              {/* Аналитика — доступна всем авторизованным пользователям (раздел "Имущество") */}
               <Route path="/analytics" element={
                 <PrivateRoute>
                   <AnalyticsPage />
                 </PrivateRoute>
               } />
               
-              {/* Списание активов (только админ) */}
+              {/* Списание активов — доступно всем авторизованным пользователям (раздел "Имущество") */}
               <Route path="/disposal" element={
-                <AdminRoute>
+                <PrivateRoute>
                   <DisposalPage />
-                </AdminRoute>
+                </PrivateRoute>
               } />
               
-              {/* Нормативные документы (только админ) */}
+              {/* Нормативные документы (только админ, раздел "Управление") */}
               <Route path="/regulatory" element={
                 <AdminRoute>
                   <RegulatoryPage />
                 </AdminRoute>
               } />
               
-              {/* Сверка с бухгалтерией (только админ) */}
+              {/* Передачи — доступны всем авторизованным пользователям (раздел "Имущество") */}
               <Route path="/reconciliation" element={
-                <AdminRoute>
+                <PrivateRoute>
                   <ReconciliationPage />
-                </AdminRoute>
+                </PrivateRoute>
               } />
               
-              {/* Распечатка описи помещения (только админ) */}
+              {/* Описи помещения — доступны всем авторизованным пользователям (раздел "Имущество") */}
               <Route path="/room-inventory-print" element={
-                <AdminRoute>
+                <PrivateRoute>
                   <RoomInventoryPrint />
-                </AdminRoute>
+                </PrivateRoute>
               } />
               
-              {/* Склады (только админ) */}
+              {/* Склады (только админ, раздел "Управление") */}
               <Route path="/warehouse" element={
                 <AdminRoute>
                   <Warehouse />

@@ -182,13 +182,16 @@ export interface User {
 export interface RepairRequest {
   id: number;
   asset_id: number;
+  asset_name?: string;
   title: string;
   description: string;
   priority: 'low' | 'medium' | 'high' | 'urgent';
   status: 'draft' | 'submitted' | 'approved' | 'in_progress' | 'completed' | 'rejected' | 'cancelled';
   created_by: number;
+  creator_name?: string;
   created_at: string;
   assigned_to?: number;
+  assigned_to_name?: string;
   estimated_cost?: number;
   actual_cost?: number;
   desired_completion_date?: string;

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { useRepairs } from '../hooks/useRepairs';
 import { useAssets } from '../hooks/useAssets';
 import { useAuth } from '../hooks/useAuth';
@@ -71,8 +72,11 @@ const RepairEdit: React.FC = () => {
     try {
       await updateRepairStatus(repairId, newStatus);
       setStatus(newStatus);
+      toast.success('Статус обновлён');
+      navigate('/repairs');
     } catch (error) {
       console.error('Failed to update status:', error);
+      toast.error('Ошибка обновления статуса');
     }
   };
 
@@ -335,24 +339,38 @@ const RepairEdit: React.FC = () => {
               <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
                 <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-3">Действия администратора</h3>
                 <div className="space-y-2">
-                  <button
-                    onClick={() => handleStatusChange('approved')}
-                    className="w-full px-3 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 text-sm"
-                  >
-                    Одобрить
-                  </button>
-                  <button
-                    onClick={() => handleStatusChange('in_progress')}
-                    className="w-full px-3 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm"
-                  >
-                    Начать выполнение
-                  </button>
-                  <button
-                    onClick={() => handleStatusChange('completed')}
-                    className="w-full px-3 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 text-sm"
-                  >
-                    Завершить
-                  </button>
+                  {(status === 'draft' || status === 'submitted') && (
+                    <button
+                      onClick={() => handleStatusChange('approved')}
+                      className="w-full px-3 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 text-sm"
+                    >
+                      Одобрить
+                    </button>
+                  )}
+                  {status === 'approved' && (
+                    <button
+                      onClick={() => handleStatusChange('in_progress')}
+                      className="w-full px-3 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm"
+                    >
+                      Начать выполнение
+                    </button>
+                  )}
+                  {status === 'in_progress' && (
+                    <button
+                      onClick={() => handleStatusChange('completed')}
+                      className="w-full px-3 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 text-sm"
+                    >
+                      Завершить
+                    </button>
+                  )}
+                  {status !== 'completed' && status !== 'rejected' && status !== 'cancelled' && (
+                    <button
+                      onClick={() => handleStatusChange('rejected')}
+                      className="w-full px-3 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 text-sm"
+                    >
+                      Отклонить
+                    </button>
+                  )}
                 </div>
               </div>
             )}
