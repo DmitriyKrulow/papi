@@ -57,6 +57,8 @@ const Assets: React.FC = () => {
   const [filterDepartment, setFilterDepartment] = useState('');
   const [filterLocation, setFilterLocation] = useState('');
   const [filterEmployee, setFilterEmployee] = useState('');
+  const [filterResponsible, setFilterResponsible] = useState('');
+  const [responsiblePersons, setResponsiblePersons] = useState<Array<{id: number; full_name: string; username: string; role: string}>>([]);
   const [storageAddresses, setStorageAddresses] = useState<Array<{id: number; name: string; code?: string; level?: string; full_address?: string}>>([]);
   // Фильтры по пустым полям
   const [emptyDepartment, setEmptyDepartment] = useState(false);
@@ -79,6 +81,7 @@ const Assets: React.FC = () => {
   const [employeeSearch, setEmployeeSearch] = useState('');
   const [roomDropdownOpen, setRoomDropdownOpen] = useState(false);
   const [employeeDropdownOpen, setEmployeeDropdownOpen] = useState(false);
+  const [responsibleDropdownOpen, setResponsibleDropdownOpen] = useState(false);
   const [departmentSearch, setDepartmentSearch] = useState('');
   const [deptDropdownOpen, setDeptDropdownOpen] = useState(false);
   const [activeInventory, setActiveInventory] = useState<any>(null);
@@ -159,6 +162,7 @@ const Assets: React.FC = () => {
   const [debouncedRoomSearch, setDebouncedRoomSearch] = useState('');
   const [debouncedDeptSearch, setDebouncedDeptSearch] = useState('');
   const [debouncedEmployeeSearch, setDebouncedEmployeeSearch] = useState('');
+  const [debouncedResponsibleSearch, setDebouncedResponsibleSearch] = useState('');
   const roomSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const deptSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const employeeSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -167,6 +171,8 @@ const Assets: React.FC = () => {
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [responsibleSearch, setResponsibleSearch] = useState('');
+  const responsibleSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Возвращаем фокус в основной поиск только если он реально был в этой строке.
   // Иначе он перехватывает ввод у полей поиска внутри фильтров.
   const searchFocusedRef = useRef(false);
@@ -215,6 +221,7 @@ const Assets: React.FC = () => {
     if (p.get('department')) setFilterDepartment(p.get('department')!);
     if (p.get('location')) setFilterLocation(p.get('location')!);
     if (p.get('employee')) setFilterEmployee(p.get('employee')!);
+    if (p.get('responsible')) setFilterResponsible(p.get('responsible')!);
     if (flag('empty_department')) setEmptyDepartment(true);
     if (flag('empty_location')) setEmptyLocation(true);
     if (flag('empty_responsible')) setEmptyResponsible(true);
@@ -247,6 +254,7 @@ const Assets: React.FC = () => {
     if (filterDepartment) params.set('department', filterDepartment);
     if (filterLocation) params.set('location', filterLocation);
     if (filterEmployee) params.set('employee', filterEmployee);
+    if (filterResponsible) params.set('responsible', filterResponsible);
     if (emptyDepartment) params.set('empty_department', 'true');
     if (emptyLocation) params.set('empty_location', 'true');
     if (emptyResponsible) params.set('empty_responsible', 'true');
@@ -261,7 +269,7 @@ const Assets: React.FC = () => {
       params.set('sort_dir', sortConfig.direction);
     }
     setSearchParams(params, { replace: true });
-  }, [debouncedSearchTerm, filterStatus, filterAssetType, filterExpired, filterDepartment, filterLocation, filterEmployee, emptyDepartment, emptyLocation, emptyResponsible, emptySerialNumber, emptyModel, emptyPurchaseDate, emptyWarrantyExpiry, currentPage, pageSize, sortConfig, setSearchParams]);
+  }, [debouncedSearchTerm, filterStatus, filterAssetType, filterExpired, filterDepartment, filterLocation, filterEmployee, filterResponsible, emptyDepartment, emptyLocation, emptyResponsible, emptySerialNumber, emptyModel, emptyPurchaseDate, emptyWarrantyExpiry, currentPage, pageSize, sortConfig, setSearchParams]);
 
 
   // Debounce для поиска по комнатам внутри dropdown
@@ -291,6 +299,15 @@ const Assets: React.FC = () => {
     return () => { if (employeeSearchTimerRef.current) clearTimeout(employeeSearchTimerRef.current); };
   }, [employeeSearch]);
 
+  // Debounce для поиска по ответственным внутри dropdown
+  useEffect(() => {
+    if (responsibleSearchTimerRef.current) clearTimeout(responsibleSearchTimerRef.current);
+    responsibleSearchTimerRef.current = setTimeout(() => {
+      setDebouncedResponsibleSearch(responsibleSearch);
+    }, 200);
+    return () => { if (responsibleSearchTimerRef.current) clearTimeout(responsibleSearchTimerRef.current); };
+  }, [responsibleSearch]);
+
   // Очистка таймеров при размонтировании
   useEffect(() => {
     return () => {
@@ -298,6 +315,7 @@ const Assets: React.FC = () => {
       if (roomSearchTimerRef.current) clearTimeout(roomSearchTimerRef.current);
       if (deptSearchTimerRef.current) clearTimeout(deptSearchTimerRef.current);
       if (employeeSearchTimerRef.current) clearTimeout(employeeSearchTimerRef.current);
+      if (responsibleSearchTimerRef.current) clearTimeout(responsibleSearchTimerRef.current);
     };
   }, []);
 
@@ -331,7 +349,7 @@ const Assets: React.FC = () => {
     return assets;
   }, [assets]);
 
-  const activeFilterCount = [filterStatus, filterAssetType, filterDepartment, filterLocation, filterEmployee, filterExpired].filter(Boolean).length;
+  const activeFilterCount = [filterStatus, filterAssetType, filterDepartment, filterLocation, filterEmployee, filterResponsible, filterExpired].filter(Boolean).length;
 
   const getToken = async () => localStorage.getItem('token') || '';
   
@@ -384,6 +402,10 @@ const canManageAssets = isAdmin || isResponsible;
         }))
       ))
       .catch(e => { console.error('Failed to load rooms:', e); toast.error('Не удалось загрузить помещения'); });
+    fetch('/api/admin/placement-assignments/responsible-persons', { headers })
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then((data: any[]) => setResponsiblePersons(data))
+      .catch(e => { console.error('Failed to load responsible persons:', e); });
     fetch('/api/storage-addresses', { headers })
       .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((data: any) => {
@@ -744,6 +766,7 @@ const handleEditClick = (asset: Asset) => {
       if (filterExpired) params.set('expired', 'true');
       if (filterDepartment) params.set('department', filterDepartment);
       if (filterEmployee) params.set('employee', filterEmployee);
+      if (filterResponsible) params.set('responsible', filterResponsible);
       if (filterLocation) params.set('location', filterLocation);
       if (showHidden) params.set('include_hidden', 'true');
       if (emptyDepartment) params.set('empty_department', 'true');
@@ -783,7 +806,7 @@ const handleEditClick = (asset: Asset) => {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, pageSize, debouncedSearchTerm, filterStatus, filterAssetType, filterExpired, filterDepartment, filterLocation, filterEmployee, showHidden, sortConfig, emptyDepartment, emptyLocation, emptyResponsible, emptySerialNumber, emptyModel, emptyPurchaseDate, emptyWarrantyExpiry]);
+  }, [currentPage, pageSize, debouncedSearchTerm, filterStatus, filterAssetType, filterExpired, filterDepartment, filterLocation, filterEmployee, filterResponsible, showHidden, sortConfig, emptyDepartment, emptyLocation, emptyResponsible, emptySerialNumber, emptyModel, emptyPurchaseDate, emptyWarrantyExpiry]);
 
   useEffect(() => {
     loadAssets();
@@ -924,7 +947,7 @@ const handleEditClick = (asset: Asset) => {
           </button>
           {activeFilterCount > 0 && (
             <button
-              onClick={() => { setFilterStatus(''); setFilterAssetType(''); setFilterExpired(false); setFilterDepartment(''); setFilterLocation(''); setFilterEmployee(''); setCurrentPage(1); setEmptyDepartment(false); setEmptyLocation(false); setEmptyResponsible(false); setEmptySerialNumber(false); setEmptyModel(false); setEmptyPurchaseDate(false); setEmptyWarrantyExpiry(false); }}
+              onClick={() => { setFilterStatus(''); setFilterAssetType(''); setFilterExpired(false); setFilterDepartment(''); setFilterLocation(''); setFilterEmployee(''); setFilterResponsible(''); setCurrentPage(1); setEmptyDepartment(false); setEmptyLocation(false); setEmptyResponsible(false); setEmptySerialNumber(false); setEmptyModel(false); setEmptyPurchaseDate(false); setEmptyWarrantyExpiry(false); }}
               className="px-3 py-2 text-sm text-blue-600 hover:text-blue-800 border border-blue-200 rounded-lg hover:bg-blue-50 transition whitespace-nowrap dark:text-blue-400 dark:hover:text-blue-300 dark:border-blue-700 dark:hover:bg-blue-900"
             >
               Сбросить
@@ -1239,6 +1262,75 @@ const handleEditClick = (asset: Asset) => {
                         emp.full_name.toLowerCase().includes(debouncedEmployeeSearch.toLowerCase()) ||
                         (emp.position || '').toLowerCase().includes(debouncedEmployeeSearch.toLowerCase()) ||
                         (emp.department_name || '').toLowerCase().includes(debouncedEmployeeSearch.toLowerCase())
+                      ).length === 0 && (
+                        <div className="px-3 py-4 text-sm text-gray-400 text-center dark:text-gray-500">Ничего не найдено</div>
+                      )}
+                    </div>
+                  </div>
+              )}
+            </div>
+            <div className="relative">
+              <div className="relative">
+                <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+                <button
+                  type="button"
+                  onClick={() => { setResponsibleDropdownOpen(!responsibleDropdownOpen); setDeptDropdownOpen(false); setRoomDropdownOpen(false); setEmployeeDropdownOpen(false); }}
+                  className="w-full pl-7 pr-8 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-left bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600 transition"
+                >
+                  {filterResponsible
+                    ? responsiblePersons.find(r => r.full_name === filterResponsible)?.full_name
+                    : 'Все ответственные'}
+                </button>
+                {filterResponsible && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setFilterResponsible(''); setCurrentPage(1); }}
+                    className="absolute right-7 top-1.5 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <ChevronDown className={`absolute right-2.5 top-2.5 w-3.5 h-3.5 text-gray-400 transition-transform ${responsibleDropdownOpen ? 'rotate-180' : ''}`} />
+              </div>
+              {responsibleDropdownOpen && (
+                <div
+                  className="absolute z-20 mt-1 w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg max-h-60 overflow-hidden"
+                  style={{ top: '100%' }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                    <div className="p-2 border-b border-gray-100 dark:border-gray-700">
+                      <div className="relative">
+                        <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+                        <input
+                          type="text"
+                          placeholder="Поиск..."
+                          value={responsibleSearch}
+                          onChange={(e) => setResponsibleSearch(e.target.value)}
+                          autoFocus
+                          className="w-full pl-7 pr-2 py-1.5 border border-gray-200 dark:border-gray-600 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                        />
+                      </div>
+                    </div>
+                    <div className="overflow-y-auto max-h-48">
+                      {responsiblePersons
+                        .filter(rp =>
+                          !debouncedResponsibleSearch ||
+                          rp.full_name.toLowerCase().includes(debouncedResponsibleSearch.toLowerCase()) ||
+                          rp.username.toLowerCase().includes(debouncedResponsibleSearch.toLowerCase())
+                        )
+                        .map(rp => (
+                          <button
+                            key={rp.id}
+                            onClick={() => { setFilterResponsible(rp.full_name); setCurrentPage(1); setResponsibleDropdownOpen(false); setResponsibleSearch(''); }}
+                            className={`w-full px-3 py-2 text-left text-sm hover:bg-blue-50 dark:hover:bg-gray-700 transition ${filterResponsible === rp.full_name ? 'bg-blue-50 text-blue-700 font-medium dark:bg-blue-900 dark:text-blue-300' : 'text-gray-700 dark:text-gray-300'}`}
+                          >
+                            <div className="truncate">{rp.full_name}</div>
+                            <div className="text-xs text-gray-400 truncate dark:text-gray-500">@{rp.username} · {rp.role}</div>
+                          </button>
+                        ))}
+                      {responsiblePersons.filter(rp =>
+                        !debouncedResponsibleSearch ||
+                        rp.full_name.toLowerCase().includes(debouncedResponsibleSearch.toLowerCase()) ||
+                        rp.username.toLowerCase().includes(debouncedResponsibleSearch.toLowerCase())
                       ).length === 0 && (
                         <div className="px-3 py-4 text-sm text-gray-400 text-center dark:text-gray-500">Ничего не найдено</div>
                       )}
