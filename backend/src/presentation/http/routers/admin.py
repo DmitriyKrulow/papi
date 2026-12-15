@@ -37,6 +37,21 @@ def safe_str(value: Optional[Any], default: str = "") -> str:
         return default
 
 
+def serialize_linked_employee(db: Session, linked_employee_id: Optional[int]) -> Optional[dict]:
+    """Данные привязанного сотрудника для ответа API"""
+    if not linked_employee_id:
+        return None
+    emp = db.query(Employee).filter(Employee.id == linked_employee_id).first()
+    if not emp:
+        return None
+    return {
+        "id": emp.id,
+        "full_name": f"{emp.last_name} {emp.first_name} {emp.middle_name}".strip(),
+        "position": emp.position,
+        "department": emp.department.name if emp.department else None,
+    }
+
+
 @router.get("/users")
 async def list_users(
     db: Session = Depends(get_db),
@@ -51,9 +66,12 @@ async def list_users(
             "email": safe_str(getattr(u, 'email', None)),
             "full_name": safe_str(getattr(u, 'full_name', None)),
             "phone": safe_str(getattr(u, 'phone', None)),
+            "max_user_id": safe_str(getattr(u, 'max_user_id', None)),
             "role": safe_str(getattr(u, 'role', None)),
             "is_active": getattr(u, 'is_active', False),
             "allowed_ips": json.loads(u.allowed_ips) if u.allowed_ips else None,
+            "linked_employee_id": getattr(u, 'linked_employee_id', None),
+            "linked_employee": serialize_linked_employee(db, getattr(u, 'linked_employee_id', None)),
             "created_at": safe_isoformat(getattr(u, 'created_at', None)),
         }
         for u in users
@@ -192,42 +210,51 @@ async def update_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
-    if user_id != current_user.id:
-        if "is_active" in user_data:
-            user.is_active = bool(user_data["is_active"])
-        if "username" in user_data:
-            existing = db.query(User).filter(User.username == user_data["username"], User.id != user_id).first()
-            if existing:
-                raise HTTPException(status_code=400, detail="Username already taken")
-            user.username = user_data["username"]
-        if "email" in user_data:
-            existing = db.query(User).filter(User.email == user_data["email"], User.id != user_id).first()
-            if existing:
-                raise HTTPException(status_code=400, detail="Email already taken")
-            user.email = user_data["email"]
-        if "full_name" in user_data:
-            user.full_name = user_data["full_name"]
-        if "phone" in user_data:
-            user.phone = user_data["phone"]
-        if "max_user_id" in user_data:
-            user.max_user_id = user_data["max_user_id"]
-        if "role" in user_data:
-            if user_data["role"] not in ["admin", "user", "responsible"]:
-                raise HTTPException(status_code=400, detail="Invalid role")
-            user.role = user_data["role"]
-        if "allowed_ips" in user_data:
-            ips = user_data["allowed_ips"]
-            if ips is not None:
-                if not isinstance(ips, list):
-                    raise HTTPException(status_code=400, detail="allowed_ips must be a list or null")
-                for ip in ips:
-                    if not isinstance(ip, str) or not ip.strip():
-                        raise HTTPException(status_code=400, detail=f"Invalid IP address: {ip}")
-                user.allowed_ips = json.dumps(ips, ensure_ascii=False)
-            else:
-                user.allowed_ips = None
-        if "linked_employee_id" in user_data:
-            user.linked_employee_id = user_data["linked_employee_id"]
+    is_self = user_id == current_user.id
+    if "is_active" in user_data:
+        if is_self and not bool(user_data["is_active"]):
+            raise HTTPException(status_code=400, detail="Cannot deactivate yourself")
+        user.is_active = bool(user_data["is_active"])
+    if "username" in user_data:
+        existing = db.query(User).filter(User.username == user_data["username"], User.id != user_id).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Username already taken")
+        user.username = user_data["username"]
+    if "email" in user_data:
+        existing = db.query(User).filter(User.email == user_data["email"], User.id != user_id).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Email already taken")
+        user.email = user_data["email"]
+    if "full_name" in user_data:
+        user.full_name = user_data["full_name"]
+    if "phone" in user_data:
+        user.phone = user_data["phone"]
+    if "max_user_id" in user_data:
+        user.max_user_id = user_data["max_user_id"]
+    if "role" in user_data:
+        if user_data["role"] not in ["admin", "user", "responsible"]:
+            raise HTTPException(status_code=400, detail="Invalid role")
+        if is_self and user_data["role"] != "admin":
+            raise HTTPException(status_code=400, detail="Cannot change your own role")
+        user.role = user_data["role"]
+    if "allowed_ips" in user_data:
+        ips = user_data["allowed_ips"]
+        if ips is not None:
+            if not isinstance(ips, list):
+                raise HTTPException(status_code=400, detail="allowed_ips must be a list or null")
+            for ip in ips:
+                if not isinstance(ip, str) or not ip.strip():
+                    raise HTTPException(status_code=400, detail=f"Invalid IP address: {ip}")
+            user.allowed_ips = json.dumps(ips, ensure_ascii=False)
+        else:
+            user.allowed_ips = None
+    if "linked_employee_id" in user_data:
+        linked_id = user_data["linked_employee_id"]
+        if linked_id is not None:
+            emp = db.query(Employee).filter(Employee.id == linked_id).first()
+            if not emp:
+                raise HTTPException(status_code=400, detail="Employee not found")
+        user.linked_employee_id = linked_id
     
     user.updated_at = datetime.now()
     db.commit()
