@@ -46,7 +46,7 @@ DEFAULT_PHOTO_CATEGORIES_BY_TYPE = {
     "ventilation": ["general_view", "inventory_number", "condition", "malfunction", "placement"],
     # Электрооборудование
     "electrical": ["general_view", "inventory_number", "condition", "malfunction", "placement"],
-    # Сетевое и серверное оборудование
+    # Серверное оборудование
     "it_network": ["general_view", "inventory_number", "condition", "malfunction", "placement"],
     # Источники питания
     "power_supply": ["general_view", "inventory_number", "condition", "malfunction", "placement"],
@@ -151,6 +151,8 @@ DEPRECATED_TYPE_CODES = {
     "table_or_stand": "furniture",
     # «Стул или скамья» — обобщённый тип, переносится в «Стулья»
     "chair_or_bench": "chairs",
+    # «Сервер» — дубль «Серверное оборудование»
+    "server": "it_network",
 }
 
 
@@ -277,10 +279,10 @@ def seed_asset_types(db):
         },
         {
             "code": "it_network",
-            "name": "Сетевое и серверное оборудование",
+            "name": "Серверное оборудование",
             "icon": "🖧",
             "category": "it",
-            "description": "Серверы, коммутаторы, маршрутизаторы, фаерволы, точки доступа WiFi, СКС",
+            "description": "Серверы и серверное оборудование",
             "default_depreciation_years": 5,
             "default_maintenance_type": "cleaning",
             "maintenance_interval_months": 6,
@@ -533,16 +535,6 @@ def seed_asset_types(db):
             "description": "Защищённые носители ключей электронной подписи",
             "default_depreciation_years": 3,
             "default_maintenance_type": "software_update",
-            "maintenance_interval_months": 6,
-        },
-        {
-            "code": "server",
-            "name": "Сервер",
-            "icon": "🖥️",
-            "category": "it",
-            "description": "Серверное оборудование",
-            "default_depreciation_years": 5,
-            "default_maintenance_type": "cleaning",
             "maintenance_interval_months": 6,
         },
         {
