@@ -36,10 +36,13 @@ router = APIRouter(prefix="/assets", tags=["assets"])
 def apply_room_filter(query, db: Session, room_id: int):
     """Фильтрует активы по конкретному помещению.
 
-    Учитывает прямую привязку room_id, а для записей без неё — точное
-    совпадение location_address с названием помещения (с учётом суффикса
-    «Название - Этаж - ...»). Подстрочный поиск здесь недопустим: иначе
-    помещения с одинаковым названием на разных этажах дают один результат.
+    Основной ключ — прямая привязка Asset.room_id: она однозначна, поэтому
+    помещения с одинаковым названием на разных этажах не смешиваются.
+
+    Формат location_address в базе разнобойный («Холл», «Холл (Отдел)»,
+    «Отдел - Холл - 2»), поэтому сравнивать его со строкой нельзя. Для
+    старых записей без room_id используется поиск по названию помещения
+    только в том случае, если к помещению вообще нет привязанных активов.
     """
     from src.infrastructure.db.models.department import Room
 
@@ -47,15 +50,27 @@ def apply_room_filter(query, db: Session, room_id: int):
     if room is None:
         return query.filter(text("0=1"))
 
-    conditions = [Asset.room_id == room_id]
+    linked = db.query(Asset.id).filter(Asset.room_id == room_id).first()
+    if linked:
+        return query.filter(Asset.room_id == room_id)
+
     name = (room.name or "").strip()
-    if name:
-        escaped = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        conditions.extend([
-            Asset.location_address.ilike(name, escape="\\"),
-            Asset.location_address.ilike(f"{escaped} - %", escape="\\"),
-        ])
-    return query.filter(or_(*conditions))
+    if not name:
+        return query.filter(text("0=1"))
+
+    # Резерв для данных без room_id: актив относится к помещению, если его
+    # location_address начинается с названия помещения и дальше идёт либо
+    # конец строки, либо разделитель (« (», « - », «,», «:»).
+    escaped = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return query.filter(
+        or_(
+            Asset.location_address.ilike(escaped, escape="\\"),
+            Asset.location_address.ilike(f"{escaped} -%", escape="\\"),
+            Asset.location_address.ilike(f"{escaped} (%", escape="\\"),
+            Asset.location_address.ilike(f"{escaped},%", escape="\\"),
+            Asset.location_address.ilike(f"{escaped}:%", escape="\\"),
+        )
+    )
 
 
 def safe_decimal_to_float(value: Optional[Any], default: float = 0.0) -> float:
