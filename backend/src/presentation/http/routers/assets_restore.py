@@ -16,6 +16,11 @@ from src.infrastructure.db.models.maintenance_record import MaintenanceRecord
 from src.infrastructure.db.models.movement_record import MovementRecord
 from src.infrastructure.db.models.depreciation_record import DepreciationRecord
 from src.infrastructure.db.models.asset_photo import AssetPhoto
+from src.infrastructure.db.models.asset_unit import AssetUnit
+from src.infrastructure.db.models.asset_transfer_history import AssetTransferHistory
+from src.infrastructure.db.models.asset_handover import AssetHandover
+from src.infrastructure.db.models.document_link import DocumentLink
+from src.infrastructure.db.models.inventory_check_item import InventoryCheckItem
 from src.infrastructure.db.models.user import User
 from src.presentation.http.dependencies.auth import get_current_admin
 
@@ -58,12 +63,17 @@ async def restore_assets_from_excel(
         
         # Удаляем все связанные данные и текущие активы
         # Порядок важен: сначала дочерние таблицы (внешние ключи)
+        db.query(AssetPhoto).delete()
         db.query(RepairRequest).delete()
         db.query(MaintenanceEvent).delete()
         db.query(MaintenanceRecord).delete()
         db.query(MovementRecord).delete()
         db.query(DepreciationRecord).delete()
-        db.query(AssetPhoto).delete()
+        db.query(AssetTransferHistory).delete()
+        db.query(AssetUnit).delete()
+        db.query(AssetHandover).delete()
+        db.query(InventoryCheckItem).delete()
+        db.query(DocumentLink).delete()
         # Теперь сами активы
         deleted_count = db.query(Asset).delete()
         db.commit()
