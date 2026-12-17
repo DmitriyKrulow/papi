@@ -56,6 +56,9 @@ const Assets: React.FC = () => {
   const [filterExpired, setFilterExpired] = useState(false);
   const [filterDepartment, setFilterDepartment] = useState('');
   const [filterLocation, setFilterLocation] = useState('');
+  // Точный фильтр по помещению: id помещения из справочника.
+  // Нужен, когда помещения с одинаковым названием есть на разных этажах.
+  const [filterRoomId, setFilterRoomId] = useState<number | null>(null);
   const [filterEmployee, setFilterEmployee] = useState('');
   const [filterResponsible, setFilterResponsible] = useState('');
   const [responsiblePersons, setResponsiblePersons] = useState<Array<{id: number; full_name: string; username: string; role: string}>>([]);
@@ -220,6 +223,8 @@ const Assets: React.FC = () => {
     if (flag('expired')) setFilterExpired(true);
     if (p.get('department')) setFilterDepartment(p.get('department')!);
     if (p.get('location')) setFilterLocation(p.get('location')!);
+    const roomId = parseInt(p.get('room_id') || '', 10);
+    if (!Number.isNaN(roomId)) setFilterRoomId(roomId);
     if (p.get('employee')) setFilterEmployee(p.get('employee')!);
     if (p.get('responsible')) setFilterResponsible(p.get('responsible')!);
     if (flag('empty_department')) setEmptyDepartment(true);
@@ -253,6 +258,7 @@ const Assets: React.FC = () => {
     if (filterExpired) params.set('expired', 'true');
     if (filterDepartment) params.set('department', filterDepartment);
     if (filterLocation) params.set('location', filterLocation);
+    if (filterRoomId) params.set('room_id', String(filterRoomId));
     if (filterEmployee) params.set('employee', filterEmployee);
     if (filterResponsible) params.set('responsible', filterResponsible);
     if (emptyDepartment) params.set('empty_department', 'true');
@@ -269,7 +275,7 @@ const Assets: React.FC = () => {
       params.set('sort_dir', sortConfig.direction);
     }
     setSearchParams(params, { replace: true });
-  }, [debouncedSearchTerm, filterStatus, filterAssetType, filterExpired, filterDepartment, filterLocation, filterEmployee, filterResponsible, emptyDepartment, emptyLocation, emptyResponsible, emptySerialNumber, emptyModel, emptyPurchaseDate, emptyWarrantyExpiry, currentPage, pageSize, sortConfig, setSearchParams]);
+  }, [debouncedSearchTerm, filterStatus, filterAssetType, filterExpired, filterDepartment, filterLocation, filterRoomId, filterEmployee, filterResponsible, emptyDepartment, emptyLocation, emptyResponsible, emptySerialNumber, emptyModel, emptyPurchaseDate, emptyWarrantyExpiry, currentPage, pageSize, sortConfig, setSearchParams]);
 
 
   // Debounce для поиска по комнатам внутри dropdown
@@ -349,7 +355,7 @@ const Assets: React.FC = () => {
     return assets;
   }, [assets]);
 
-  const activeFilterCount = [filterStatus, filterAssetType, filterDepartment, filterLocation, filterEmployee, filterResponsible, filterExpired].filter(Boolean).length;
+  const activeFilterCount = [filterStatus, filterAssetType, filterDepartment, filterLocation, filterRoomId, filterEmployee, filterResponsible, filterExpired].filter(Boolean).length;
 
   const getToken = async () => localStorage.getItem('token') || '';
   
@@ -552,6 +558,7 @@ const canManageAssets = isAdmin || isResponsible;
       if (filterAssetType) params.set('asset_type', filterAssetType);
       if (filterExpired) params.set('expired', 'true');
       if (filterDepartment) params.set('department', filterDepartment);
+      if (filterRoomId) params.set('room_id', String(filterRoomId));
       if (filterLocation) params.set('location', filterLocation);
       if (filterEmployee) params.set('employee', filterEmployee);
       params.set('include_hidden', showHidden ? 'true' : 'false');
@@ -767,6 +774,7 @@ const handleEditClick = (asset: Asset) => {
       if (filterDepartment) params.set('department', filterDepartment);
       if (filterEmployee) params.set('employee', filterEmployee);
       if (filterResponsible) params.set('responsible', filterResponsible);
+      if (filterRoomId) params.set('room_id', String(filterRoomId));
       if (filterLocation) params.set('location', filterLocation);
       if (showHidden) params.set('include_hidden', 'true');
       if (emptyDepartment) params.set('empty_department', 'true');
@@ -806,7 +814,7 @@ const handleEditClick = (asset: Asset) => {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, pageSize, debouncedSearchTerm, filterStatus, filterAssetType, filterExpired, filterDepartment, filterLocation, filterEmployee, filterResponsible, showHidden, sortConfig, emptyDepartment, emptyLocation, emptyResponsible, emptySerialNumber, emptyModel, emptyPurchaseDate, emptyWarrantyExpiry]);
+  }, [currentPage, pageSize, debouncedSearchTerm, filterStatus, filterAssetType, filterExpired, filterDepartment, filterLocation, filterRoomId, filterEmployee, filterResponsible, showHidden, sortConfig, emptyDepartment, emptyLocation, emptyResponsible, emptySerialNumber, emptyModel, emptyPurchaseDate, emptyWarrantyExpiry]);
 
   useEffect(() => {
     loadAssets();
@@ -947,7 +955,7 @@ const handleEditClick = (asset: Asset) => {
           </button>
           {activeFilterCount > 0 && (
             <button
-              onClick={() => { setFilterStatus(''); setFilterAssetType(''); setFilterExpired(false); setFilterDepartment(''); setFilterLocation(''); setFilterEmployee(''); setFilterResponsible(''); setCurrentPage(1); setEmptyDepartment(false); setEmptyLocation(false); setEmptyResponsible(false); setEmptySerialNumber(false); setEmptyModel(false); setEmptyPurchaseDate(false); setEmptyWarrantyExpiry(false); }}
+              onClick={() => { setFilterStatus(''); setFilterAssetType(''); setFilterExpired(false); setFilterDepartment(''); setFilterLocation(''); setFilterRoomId(null); setFilterEmployee(''); setFilterResponsible(''); setCurrentPage(1); setEmptyDepartment(false); setEmptyLocation(false); setEmptyResponsible(false); setEmptySerialNumber(false); setEmptyModel(false); setEmptyPurchaseDate(false); setEmptyWarrantyExpiry(false); }}
               className="px-3 py-2 text-sm text-blue-600 hover:text-blue-800 border border-blue-200 rounded-lg hover:bg-blue-50 transition whitespace-nowrap dark:text-blue-400 dark:hover:text-blue-300 dark:border-blue-700 dark:hover:bg-blue-900"
             >
               Сбросить
@@ -1070,19 +1078,23 @@ const handleEditClick = (asset: Asset) => {
                   onClick={() => { setRoomDropdownOpen(!roomDropdownOpen); setDeptDropdownOpen(false); setEmployeeDropdownOpen(false); }}
                   className="w-full pl-7 pr-8 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm text-left bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-600 transition"
                 >
-                  {filterLocation
+                  {filterRoomId
                     ? (() => {
-                        const room = rooms.find(r => r.name === filterLocation);
+                        const room = rooms.find(r => r.id === filterRoomId);
                         if (room) return room.full_name;
+                        return `Помещение #${filterRoomId}`;
+                      })()
+                    : filterLocation
+                    ? (() => {
                         const sa = storageAddresses.find(s => s.full_address === filterLocation || s.name === filterLocation);
                         if (sa) return sa.full_address || sa.name;
                         return filterLocation;
                       })()
                     : 'Все местоположения'}
                 </button>
-                {filterLocation && (
+                {(filterRoomId || filterLocation) && (
                   <button
-                    onClick={(e) => { e.stopPropagation(); setFilterLocation(''); setCurrentPage(1); }}
+                    onClick={(e) => { e.stopPropagation(); setFilterLocation(''); setFilterRoomId(null); setCurrentPage(1); }}
                     className="absolute right-7 top-1.5 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1130,8 +1142,8 @@ const handleEditClick = (asset: Asset) => {
                             .map(room => (
                               <button
                                 key={room.id}
-                                onClick={() => { setFilterLocation(room.name); setCurrentPage(1); setRoomDropdownOpen(false); setRoomSearch(''); }}
-                                className={`w-full px-3 py-2 text-left text-sm hover:bg-blue-50 dark:hover:bg-gray-700 transition ${filterLocation === room.name ? 'bg-blue-50 text-blue-700 font-medium dark:bg-blue-900 dark:text-blue-300' : 'text-gray-700 dark:text-gray-300'}`}
+                                onClick={() => { setFilterRoomId(room.id); setFilterLocation(''); setCurrentPage(1); setRoomDropdownOpen(false); setRoomSearch(''); }}
+                                className={`w-full px-3 py-2 text-left text-sm hover:bg-blue-50 dark:hover:bg-gray-700 transition ${filterRoomId === room.id ? 'bg-blue-50 text-blue-700 font-medium dark:bg-blue-900 dark:text-blue-300' : 'text-gray-700 dark:text-gray-300'}`}
                               >
                                 <div className="truncate">{room.full_name}</div>
                                 {(room.floor || room.building) && (
@@ -1165,7 +1177,7 @@ const handleEditClick = (asset: Asset) => {
                             .map(sa => (
                               <button
                                 key={sa.id}
-                                onClick={() => { setFilterLocation(sa.full_address || sa.name); setCurrentPage(1); setRoomDropdownOpen(false); setRoomSearch(''); }}
+                                onClick={() => { setFilterLocation(sa.full_address || sa.name); setFilterRoomId(null); setCurrentPage(1); setRoomDropdownOpen(false); setRoomSearch(''); }}
                                 className={`w-full px-3 py-2 text-left text-sm hover:bg-blue-50 dark:hover:bg-gray-700 transition ${filterLocation === (sa.full_address || sa.name) ? 'bg-blue-50 text-blue-700 font-medium dark:bg-blue-900 dark:text-blue-300' : 'text-gray-700 dark:text-gray-300'}`}
                               >
                                 <div className="truncate">{sa.full_address || sa.name}</div>

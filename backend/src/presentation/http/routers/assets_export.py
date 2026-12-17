@@ -40,6 +40,7 @@ async def export_assets_excel(
     status: str | None = None,
     search: str | None = None,
     location: str | None = None,
+    room_id: int | None = None,
     department: str | None = None,
     responsible: str | None = None,
     employee: str | None = None,
@@ -72,6 +73,9 @@ async def export_assets_excel(
                 (Asset.inventory_number.ilike(search_pattern)) |
                 (Asset.responsible_person.ilike(search_pattern))
             )
+        if room_id:
+            from src.presentation.http.routers.assets import apply_room_filter
+            query = apply_room_filter(query, db, room_id)
         if location:
             query = query.filter(Asset.location_address.ilike(f"%{location}%"))
         if department:

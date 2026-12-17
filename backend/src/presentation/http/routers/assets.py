@@ -5,7 +5,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import text
+from sqlalchemy import text, or_
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional, Any
@@ -31,6 +31,31 @@ from src.core.services.asset_scope import (
 from src.shared.utils import get_frontend_url
 
 router = APIRouter(prefix="/assets", tags=["assets"])
+
+
+def apply_room_filter(query, db: Session, room_id: int):
+    """Фильтрует активы по конкретному помещению.
+
+    Учитывает прямую привязку room_id, а для записей без неё — точное
+    совпадение location_address с названием помещения (с учётом суффикса
+    «Название - Этаж - ...»). Подстрочный поиск здесь недопустим: иначе
+    помещения с одинаковым названием на разных этажах дают один результат.
+    """
+    from src.infrastructure.db.models.department import Room
+
+    room = db.query(Room).filter(Room.id == room_id).first()
+    if room is None:
+        return query.filter(text("0=1"))
+
+    conditions = [Asset.room_id == room_id]
+    name = (room.name or "").strip()
+    if name:
+        escaped = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        conditions.extend([
+            Asset.location_address.ilike(name, escape="\\"),
+            Asset.location_address.ilike(f"{escaped} - %", escape="\\"),
+        ])
+    return query.filter(or_(*conditions))
 
 
 def safe_decimal_to_float(value: Optional[Any], default: float = 0.0) -> float:
@@ -159,6 +184,7 @@ async def list_assets(
     asset_type: Optional[str] = None,
     search: Optional[str] = None,
     location: Optional[str] = None,
+    room_id: Optional[int] = Query(None, description="ID помещения для точного фильтра"),
     department: Optional[str] = None,
     responsible: Optional[str] = None,
     employee: Optional[str] = None,
@@ -216,6 +242,9 @@ async def list_assets(
                 (Asset.responsible_person.ilike(search_pattern))
             )
         
+        if room_id:
+            query = apply_room_filter(query, db, room_id)
+
         if location:
             query = query.filter(Asset.location_address.ilike(f"%{location}%"))
         
