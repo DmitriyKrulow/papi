@@ -457,10 +457,57 @@ def _read_sheet(workbook, sheet_name: str, table: Table) -> List[Dict[str, Any]]
     return result
 
 
+def _external_references(table: Table, archived: set) -> List[Tuple[Table, Column]]:
+    """Внешние ключи таблиц, не входящих в архив, на удаляемую таблицу."""
+    references: List[Tuple[Table, Column]] = []
+    for other in table.metadata.tables.values():
+        if other is table or other.name in archived:
+            continue
+        for column in other.columns:
+            for foreign_key in column.foreign_keys:
+                if foreign_key.column.table is table:
+                    references.append((other, column))
+    return references
+
+
+def _detach_external_references(db: Session, table: Table, archived: set) -> None:
+    """Снять ссылки на удаляемую таблицу со стороны таблиц вне архива.
+
+    Таблицы, которых нет в архиве (audit_logs, notifications, import_jobs
+    и т. п.), остаются в БД и блокируют DELETE: PostgreSQL не позволяет
+    удалить строку, на которую ещё ссылаются. Nullable-колонки обнуляем,
+    строки с NOT NULL-ссылкой удаляем.
+    """
+    for other, column in _external_references(table, archived):
+        try:
+            if column.nullable:
+                db.execute(update(other).values({column.name: None}))
+                logger.info(
+                    "[DataArchive] Очищена ссылка %s.%s -> %s",
+                    other.name, column.name, table.name,
+                )
+            else:
+                result = db.execute(other.delete().where(column.isnot(None)))
+                logger.info(
+                    "[DataArchive] Удалено строк %s: %s (ссылка на %s)",
+                    result.rowcount or 0, other.name, table.name,
+                )
+        except Exception as exc:  # noqa: BLE001
+            db.rollback()
+            logger.warning(
+                "[DataArchive] Не удалось снять ссылку %s.%s -> %s: %s",
+                other.name, column.name, table.name, exc,
+            )
+
+
 def _clear_tables(db: Session, tables: List[Table]) -> Dict[str, int]:
     """Очистить таблицы в обратном порядке зависимостей."""
+    archived = {table.name for table in tables}
     deleted: Dict[str, int] = {}
     for table in reversed(tables):
+        # Таблицы вне архива могут ссылаться на удаляемую — снимаем ссылки.
+        _detach_external_references(db, table, archived)
+
         # Самоссылки мешают удалению — обнуляем их.
         for column in table.columns:
             if not column.nullable:
