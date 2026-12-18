@@ -124,7 +124,7 @@ const AssetsDataPanel: React.FC = () => {
       }
 
       toast.success(
-        `Активы восстановлены: удалено ${data.deleted ?? 0}, создано ${data.created ?? 0}`
+        `Активы обновлены: обновлено ${data.updated ?? 0}, создано ${data.created ?? 0}`
       );
     } catch (err: any) {
       toast.error(err.message || 'Ошибка восстановления активов');

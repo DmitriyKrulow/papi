@@ -1,26 +1,13 @@
 # backend/src/presentation/http/routers/assets_restore.py
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from openpyxl import load_workbook
 from io import BytesIO
 from datetime import datetime
 from decimal import Decimal
-from typing import List
 
 from src.infrastructure.db.init_db import get_db
 from src.infrastructure.db.models.asset import Asset
-from src.infrastructure.db.models.repair_request import RepairRequest
-from src.infrastructure.db.models.maintenance_event import MaintenanceEvent
-from src.infrastructure.db.models.maintenance_record import MaintenanceRecord
-from src.infrastructure.db.models.movement_record import MovementRecord
-from src.infrastructure.db.models.depreciation_record import DepreciationRecord
-from src.infrastructure.db.models.asset_photo import AssetPhoto
-from src.infrastructure.db.models.asset_unit import AssetUnit
-from src.infrastructure.db.models.asset_transfer_history import AssetTransferHistory
-from src.infrastructure.db.models.asset_handover import AssetHandover
-from src.infrastructure.db.models.document_link import DocumentLink
-from src.infrastructure.db.models.inventory_check_item import InventoryCheckItem
 from src.infrastructure.db.models.user import User
 from src.presentation.http.dependencies.auth import get_current_admin
 
@@ -34,9 +21,9 @@ async def restore_assets_from_excel(
     current_user: User = Depends(get_current_admin),
 ):
     """
-    Восстановить базу активов из Excel файла.
-    Удаляет все текущие активы и создаёт новые из файла.
-    Формат файла должен совпадать с форматом экспорта.
+    Обновить активы из Excel файла (формат экспорта).
+    Существующие активы обновляются по инв. номеру, новые — создаются.
+    Другие таблицы не затрагиваются.
     """
     try:
         # Читаем сырое тело запроса как байты
@@ -61,24 +48,7 @@ async def restore_assets_from_excel(
         if not data_rows:
             raise HTTPException(status_code=400, detail="Файл не содержит данных")
         
-        # Удаляем все связанные данные и текущие активы
-        # Порядок важен: сначала дочерние таблицы (внешние ключи)
-        db.query(AssetPhoto).delete()
-        db.query(RepairRequest).delete()
-        db.query(MaintenanceEvent).delete()
-        db.query(MaintenanceRecord).delete()
-        db.query(MovementRecord).delete()
-        db.query(DepreciationRecord).delete()
-        db.query(AssetTransferHistory).delete()
-        db.query(AssetUnit).delete()
-        db.query(AssetHandover).delete()
-        db.query(InventoryCheckItem).delete()
-        db.query(DocumentLink).delete()
-        # Теперь сами активы
-        deleted_count = db.query(Asset).delete()
-        db.commit()
-        
-        # Создаём новые активы из файла
+        updated_count = 0
         created_count = 0
         errors = []
         
@@ -95,15 +65,6 @@ async def restore_assets_from_excel(
                 
                 if not inv_number or not name:
                     errors.append(f"Строка {idx}: пропущена (нет инв. номера или названия)")
-                    continue
-                
-                # Проверяем уникальность
-                existing = db.query(Asset).filter(
-                    Asset.inventory_number == inv_number
-                ).first()
-                
-                if existing:
-                    errors.append(f"Строка {idx}: пропущен дубликат инв. номера {inv_number}")
                     continue
                 
                 # Парсим данные
@@ -140,29 +101,80 @@ async def restore_assets_from_excel(
                     }
                     asset_status = status_map.get(str(status_val).strip().lower(), 'active')
                 
-                asset = Asset(
-                    inventory_number=inv_number,
-                    name=name,
-                    description=str(row_data.get('Описание', '') or '') or None,
-                    model=str(row_data.get('Модель', '') or '') or None,
-                    asset_type=str(row_data.get('Тип', '') or '') or None,
-                    status=asset_status,
-                    purchase_price=purchase_price,
-                    current_value=purchase_price,
-                    quantity=quantity,
-                    department_code=str(row_data.get('Подразделение', '') or '') or None,
-                    responsible_person=str(row_data.get('Кому выдан', '') or '') or None,
-                    location_address=str(row_data.get('Расположение', '') or '') or None,
-                    manufacturer_code=str(row_data.get('Код производителя', '') or '') or None,
-                    manufacturer_name=str(row_data.get('Производитель', '') or '') or None,
-                    commissioning_date=None,
-                    is_active=True,
-                    created_at=datetime.now(),
-                    updated_at=datetime.now(),
-                )
+                # Парсим дату постановки на учет
+                commissioning_date_str = str(row_data.get('Дата постановки на учет', '') or '')
+                commissioning_date = None
+                if commissioning_date_str:
+                    try:
+                        parts = commissioning_date_str.split('.')
+                        if len(parts) == 3:
+                            commissioning_date = datetime(int(parts[2]), int(parts[1]), int(parts[0])).date()
+                    except:
+                        pass
                 
-                db.add(asset)
-                created_count += 1
+                # Вычисляем depreciation_years из даты окончания полезного срока
+                end_use_date_str = str(row_data.get('Дата окончания полезного срока эксплуатации', '') or '')
+                depreciation_years = None
+                if end_use_date_str and commissioning_date:
+                    try:
+                        parts = end_use_date_str.split('.')
+                        if len(parts) == 3:
+                            end_date = datetime(int(parts[2]), int(parts[1]), int(parts[0]))
+                            diff_years = end_date.year - commissioning_date.year
+                            if diff_years > 0:
+                                depreciation_years = diff_years
+                    except:
+                        pass
+                
+                # Ищем существующий актив
+                existing = db.query(Asset).filter(
+                    Asset.inventory_number == inv_number
+                ).first()
+                
+                if existing:
+                    # Обновляем существующий актив
+                    existing.name = name
+                    existing.asset_type = str(row_data.get('Тип', '') or '') or None
+                    existing.status = asset_status
+                    existing.purchase_price = purchase_price
+                    existing.current_value = purchase_price
+                    existing.quantity = quantity
+                    existing.location_address = str(row_data.get('Расположение', '') or '') or None
+                    existing.responsible_person = str(row_data.get('Кому выдан', '') or '') or None
+                    existing.department_code = str(row_data.get('Подразделение', '') or '') or None
+                    
+                    if commissioning_date:
+                        existing.commissioning_date = commissioning_date
+                    if depreciation_years:
+                        existing.depreciation_years = depreciation_years
+                    
+                    updated_count += 1
+                else:
+                    # Создаём новый актив
+                    asset = Asset(
+                        inventory_number=inv_number,
+                        name=name,
+                        description=str(row_data.get('Описание', '') or '') or None,
+                        model=str(row_data.get('Модель', '') or '') or None,
+                        asset_type=str(row_data.get('Тип', '') or '') or None,
+                        status=asset_status,
+                        purchase_price=purchase_price,
+                        current_value=purchase_price,
+                        quantity=quantity,
+                        department_code=str(row_data.get('Подразделение', '') or '') or None,
+                        responsible_person=str(row_data.get('Кому выдан', '') or '') or None,
+                        location_address=str(row_data.get('Расположение', '') or '') or None,
+                        manufacturer_code=str(row_data.get('Код производителя', '') or '') or None,
+                        manufacturer_name=str(row_data.get('Производитель', '') or '') or None,
+                        commissioning_date=commissioning_date,
+                        depreciation_years=depreciation_years,
+                        is_active=True,
+                        created_at=datetime.now(),
+                        updated_at=datetime.now(),
+                    )
+                    
+                    db.add(asset)
+                    created_count += 1
                 
             except Exception as e:
                 errors.append(f"Строка {idx}: ошибка - {str(e)}")
@@ -171,8 +183,8 @@ async def restore_assets_from_excel(
         db.commit()
         
         return {
-            "message": f"База восстановлена: удалено {deleted_count}, создано {created_count}",
-            "deleted": deleted_count,
+            "message": f"Активы обновлены: обновлено {updated_count}, создано {created_count}",
+            "updated": updated_count,
             "created": created_count,
             "errors": errors[:10],
         }

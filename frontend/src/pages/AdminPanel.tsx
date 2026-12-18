@@ -9,7 +9,7 @@ import HttpSettingsPage from './HttpSettings';
 import RfidKeysPage from './RfidKeysPage';
 import HandoversPage from './HandoversPage';
 import RegulatoryPage from './RegulatoryPage';
-import AssetsImportExport from './AssetsImportExport';
+
 import AnalyticsPage from './AnalyticsPage';
 import DisposalPage from './DisposalPage';
 import SchedulePage from './SchedulePage';
@@ -117,7 +117,7 @@ interface RoomFormData {
   building: string;
 }
 
-type TabId = 'users' | 'placements' | 'employees' | 'password-requests' | 'notifications' | 'http-settings' | 'rfid-keys' | 'handovers' | 'analytics' | 'disposal' | 'schedule' | 'reconciliation' | 'regulatory' | 'import-export' | 'inventory-prints' | 'assets-data' | 'warehouse' | 'audit';
+type TabId = 'users' | 'placements' | 'employees' | 'password-requests' | 'notifications' | 'http-settings' | 'rfid-keys' | 'handovers' | 'analytics' | 'disposal' | 'schedule' | 'reconciliation' | 'regulatory' | 'inventory-prints' | 'assets-data' | 'warehouse' | 'audit';
 
 interface NavSection {
   title: string;
@@ -135,7 +135,6 @@ const navSections: NavSection[] = [
       { id: 'placements', label: 'Размещения', icon: '🏢' },
       { id: 'inventory-prints', label: 'Описи', icon: '📋' },
       { id: 'assets-data', label: 'Данные для активов', icon: '🗄️' },
-      { id: 'import-export', label: 'Импорт/Экспорт', icon: '📥' },
     ],
   },
   {
@@ -2068,7 +2067,6 @@ const AdminPanel: React.FC = () => {
           {activeTab === 'schedule' && <SchedulePage />}
           {activeTab === 'reconciliation' && <ReconciliationPage />}
           {activeTab === 'regulatory' && <RegulatoryPage />}
-          {activeTab === 'import-export' && <AssetsImportExport />}
           {activeTab === 'inventory-prints' && <RoomInventoryPrint />}
           {activeTab === 'assets-data' && <AssetsDataPanel />}
           {activeTab === 'warehouse' && <Warehouse />}
