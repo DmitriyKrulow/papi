@@ -98,7 +98,7 @@ const AssetsDataPanel: React.FC = () => {
   const handleRestoreFromExcel = async (file: File) => {
     const ok = await confirm({
       title: 'Восстановить активы из файла?',
-      message: 'Существующие активы будут удалены и заменены данными из файла.',
+      message: 'Существующие активы будут обновлены по инв. номеру, новые — добавлены. Другие данные не затронуты.',
       confirmText: 'Восстановить',
       confirmVariant: 'danger',
     });
