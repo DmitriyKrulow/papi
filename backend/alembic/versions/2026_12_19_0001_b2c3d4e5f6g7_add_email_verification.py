@@ -21,29 +21,59 @@ depends_on = None
 
 def upgrade() -> None:
     # Добавляем колонку email_verified в таблицу users
-    op.add_column(
-        'users',
-        sa.Column(
-            'email_verified',
-            sa.Boolean(),
-            nullable=False,
-            server_default='false',
-            comment='Подтверждён ли email пользователя'
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    columns = [c["name"] for c in inspector.get_columns("users")]
+    if "email_verified" not in columns:
+        op.add_column(
+            "users",
+            sa.Column(
+                "email_verified",
+                sa.Boolean(),
+                nullable=False,
+                server_default="false",
+                comment="Подтверждён ли email пользователя",
+            ),
         )
-    )
-    
+
     # Создаём таблицу токенов подтверждения email
-    op.create_table(
-        'email_verification_tokens',
-        sa.Column('id', sa.Integer(), primary_key=True),
-        sa.Column('user_id', sa.Integer(), nullable=False, index=True, comment='ID пользователя'),
-        sa.Column('email', sa.String(255), nullable=False, comment='Email для подтверждения'),
-        sa.Column('token', sa.String(255), nullable=False, unique=True, index=True, comment='Уникальный токен подтверждения'),
-        sa.Column('expires_at', sa.DateTime(), nullable=False, comment='Срок действия токена (1 час)'),
-        sa.Column('used', sa.Integer(), nullable=False, server_default='0', comment='Использован ли токен'),
-        sa.Column('created_at', sa.DateTime(), nullable=False, server_default=sa.func.now()),
-        sa.Index('idx_email_verification_user', 'user_id', 'used'),
-    )
+    if "email_verification_tokens" not in inspector.get_table_names():
+        op.create_table(
+            "email_verification_tokens",
+            sa.Column("id", sa.Integer(), primary_key=True),
+            sa.Column(
+                "user_id", sa.Integer(), nullable=False, index=True, comment="ID пользователя"
+            ),
+            sa.Column("email", sa.String(255), nullable=False, comment="Email для подтверждения"),
+            sa.Column(
+                "token",
+                sa.String(255),
+                nullable=False,
+                unique=True,
+                index=True,
+                comment="Уникальный токен подтверждения",
+            ),
+            sa.Column(
+                "expires_at",
+                sa.DateTime(),
+                nullable=False,
+                comment="Срок действия токена (1 час)",
+            ),
+            sa.Column(
+                "used",
+                sa.Integer(),
+                nullable=False,
+                server_default="0",
+                comment="Использован ли токен",
+            ),
+            sa.Column(
+                "created_at",
+                sa.DateTime(),
+                nullable=False,
+                server_default=sa.func.now(),
+            ),
+            sa.Index("idx_email_verification_user", "user_id", "used"),
+        )
 
 
 def downgrade() -> None:
