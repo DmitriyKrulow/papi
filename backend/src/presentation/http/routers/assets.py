@@ -109,6 +109,9 @@ def safe_isoformat(value: Optional[Any]) -> Optional[str]:
 
 def asset_to_dict(asset, db: Optional[Session] = None):
     """Преобразует объект Asset в словарь"""
+    from datetime import date as date_type
+    from datetime import timedelta
+
     asset_type_value = getattr(asset, 'asset_type', None)
     if not asset_type_value and hasattr(asset, 'asset_type_config') and asset.asset_type_config:
         asset_type_value = asset.asset_type_config.code
@@ -143,6 +146,50 @@ def asset_to_dict(asset, db: Optional[Session] = None):
     # Складская локация: полный адрес вида "Склад → Зона → Стеллаж"
     storage_addr = getattr(asset, 'storage_address', None)
     storage_address_name = storage_addr.get_full_address() if storage_addr else None
+
+    # Фотографии актива
+    photos = []
+    if db is not None:
+        asset_photos = db.query(AssetPhotoModel).filter(
+            AssetPhotoModel.asset_id == asset.id
+        ).order_by(
+            AssetPhotoModel.sort_order,
+            AssetPhotoModel.uploaded_at.desc()
+        ).all()
+        for photo in asset_photos:
+            doc = db.query(Document).filter(Document.id == photo.document_id).first() if photo.document_id else None  # type: ignore[operator]
+            if doc:
+                photos.append({
+                    "id": photo.id,
+                    "photo_url": f"/api/asset-photos/{photo.id}/download",
+                    "photo_category": photo.photo_category,
+                    "description": photo.description,
+                    "stage": photo.stage,
+                    "uploaded_at": photo.uploaded_at.isoformat() if photo.uploaded_at else None,  # type: ignore[operator]
+                    "uploaded_by": photo.uploaded_by,
+                    "is_before": photo.is_before,
+                    "is_after": photo.is_after,
+                })
+
+    # Срок полезного использования — расчёт на основе commissioning_date + depreciation_years
+    useful_life_expired = False
+    useful_life_expiry_date = None
+    useful_life_remaining_days = None
+    commissioning_date_val = getattr(asset, 'commissioning_date', None)
+    depreciation_years_val = getattr(asset, 'depreciation_years', None)
+
+    if commissioning_date_val and depreciation_years_val:
+        try:
+            if isinstance(commissioning_date_val, str):
+                commissioning_date_val = datetime.strptime(commissioning_date_val, "%Y-%m-%d").date()
+            expiry_date = commissioning_date_val + timedelta(days=int(depreciation_years_val) * 365)
+            useful_life_expiry_date = expiry_date.isoformat()
+            today = date_type.today()
+            delta = expiry_date - today
+            useful_life_remaining_days = delta.days
+            useful_life_expired = delta.days < 0
+        except (ValueError, TypeError):
+            pass
 
     return {
         "id": getattr(asset, 'id', None),
@@ -187,6 +234,12 @@ def asset_to_dict(asset, db: Optional[Session] = None):
         "rfid_tag": safe_str(getattr(asset, 'rfid_tag', None)),
         "storage_address_id": getattr(asset, 'storage_address_id', None),
         "storage_address_name": safe_str(storage_address_name),
+        # Фотографии
+        "asset_photos": photos,
+        # Срок полезного использования
+        "useful_life_expired": useful_life_expired,
+        "useful_life_expiry_date": useful_life_expiry_date,
+        "useful_life_remaining_days": useful_life_remaining_days,
     }
 
 
@@ -916,6 +969,7 @@ async def get_asset_photos(
                 "id": photo.id,
                 "asset_id": photo.asset_id,
                 "document_id": photo.document_id,
+                "photo_url": f"/api/asset-photos/{photo.id}/download",
                 "uploaded_by": photo.uploaded_by,
                 "stage": photo.stage,
                 "photo_category": photo.photo_category,

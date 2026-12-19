@@ -40,8 +40,12 @@ interface Asset {
     id: number;
     photo_url: string;
     photo_category: string;
+    description?: string;
     uploaded_at: string;
   }>;
+  useful_life_expired?: boolean;
+  useful_life_expiry_date?: string;
+  useful_life_remaining_days?: number;
 }
 
 /** Активная инвентаризация (для перехода к отметке актива из QR-ссылки) */
@@ -80,6 +84,36 @@ const DetailField: React.FC<{ label: string; value?: string | number | null }> =
 
 const fmtDateOnly = (dateStr?: string): string | undefined =>
   dateStr ? new Date(dateStr).toLocaleDateString('ru-RU') : undefined;
+
+/** Форматирование срока полезного использования */
+const formatUsefulLife = (
+  expired?: boolean,
+  expiryDate?: string,
+  remainingDays?: number
+): { label: string; color: string } | undefined => {
+  if (remainingDays === undefined || remainingDays === null) return undefined;
+  
+  const expiryStr = expiryDate ? fmtDateOnly(expiryDate) : '—';
+  
+  if (expired) {
+    return {
+      label: `Истёк ${expiryStr} (${Math.abs(remainingDays)} дн. назад)`,
+      color: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800',
+    };
+  }
+  
+  if (remainingDays <= 30) {
+    return {
+      label: `Осталось ${remainingDays} дн. (до ${expiryStr})`,
+      color: 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+    };
+  }
+  
+  return {
+    label: `Осталось ${remainingDays} дн. (до ${expiryStr})`,
+    color: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 border-green-200 dark:border-green-800',
+  };
+};
 
 /** Цвета бейджа статуса актива (по AssetStatusMap.color) */
 const STATUS_BADGE: Record<string, string> = {
@@ -473,11 +507,11 @@ const InventoryAssetMobile: React.FC = () => {
       const formData = new FormData();
       const response = await fetch(newPhoto);
       const blob = await response.blob();
-      formData.append('photo', blob, `${asset.inventory_number}_${Date.now()}.jpg`);
-      formData.append('category', 'inventory');
-      formData.append('description', `Фото инвентаризации ${new Date().toLocaleDateString('ru-RU')}`);
+      formData.append('file', blob, `${asset.inventory_number}_${Date.now()}.jpg`);
+      formData.append('stage', 'inventory');
+      formData.append('description', `Фото ${new Date().toLocaleDateString('ru-RU')}`);
       
-      const uploadRes = await fetch(`/api/assets/${assetId}/photos`, {
+      const uploadRes = await fetch(`/api/asset-photos/${assetId}/upload`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -488,7 +522,7 @@ const InventoryAssetMobile: React.FC = () => {
       if (uploadRes.ok) {
         toast.success('Фото загружено');
         setNewPhoto(null);
-        // Обновляем список фото
+        // Обновляем данные актива (включая фото)
         const updatedAssetRes = await fetch(`/api/assets/${assetId}`, {
           headers: { 'Authorization': `Bearer ${token}` },
         });
@@ -652,6 +686,32 @@ const InventoryAssetMobile: React.FC = () => {
             <DetailField label="Дата покупки" value={fmtDateOnly(asset.purchase_date)} />
             <DetailField label="Ввод в эксплуатац." value={fmtDateOnly(asset.commissioning_date)} />
             <DetailField label="Гарантия до" value={fmtDateOnly(asset.warranty_expiry)} />
+            
+            {/* Срок полезного использования */}
+            {asset.useful_life_remaining_days !== undefined && (
+              <div className={`mt-2 p-3 rounded-lg border ${
+                formatUsefulLife(asset.useful_life_expired, asset.useful_life_expiry_date, asset.useful_life_remaining_days)?.color || 'bg-gray-50 dark:bg-gray-700/50 border-gray-200 dark:border-gray-600'
+              }`}>
+                <div className="flex items-center gap-2">
+                  {asset.useful_life_expired ? (
+                    <XCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0" />
+                  ) : asset.useful_life_remaining_days !== null && asset.useful_life_remaining_days <= 30 ? (
+                    <Loader2 className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 shrink-0" />
+                  )}
+                  <span className={`text-sm font-medium ${
+                    asset.useful_life_expired 
+                      ? 'text-red-700 dark:text-red-300' 
+                      : asset.useful_life_remaining_days !== null && asset.useful_life_remaining_days <= 30
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : 'text-green-700 dark:text-green-300'
+                  }`}>
+                    {formatUsefulLife(asset.useful_life_expired, asset.useful_life_expiry_date, asset.useful_life_remaining_days)?.label}
+                  </span>
+                </div>
+              </div>
+            )}
             {asset.description && (
               <div className="pt-2 mt-2 border-t border-gray-100 dark:border-gray-700">
                 <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Описание</p>
@@ -690,87 +750,92 @@ const InventoryAssetMobile: React.FC = () => {
         </div>
 
         {/* Photos */}
-        {asset.asset_photos && asset.asset_photos.length > 0 && (
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 border border-gray-200 dark:border-gray-700">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-3">
-              Фотографии ({asset.asset_photos.length})
-            </h2>
-            <div className="grid grid-cols-2 gap-2">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 border border-gray-200 dark:border-gray-700">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-3 flex items-center gap-2">
+            <Camera className="w-5 h-5" />
+            Фотографии ({asset.asset_photos?.length || 0})
+          </h2>
+          
+          {asset.asset_photos && asset.asset_photos.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2 mb-3">
               {asset.asset_photos.map((photo) => (
                 <div key={photo.id} className="relative group">
                   <img
                     src={photo.photo_url}
-                    alt="Фото актива"
+                    alt={photo.description || 'Фото актива'}
                     className="w-full h-32 object-cover rounded-lg"
                   />
-                  <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition rounded-lg flex items-center justify-center">
-                    <span className="text-white text-xs opacity-0 group-hover:opacity-100">
-                      {new Date(photo.uploaded_at).toLocaleDateString('ru-RU')}
+                  <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition rounded-lg flex flex-col items-center justify-center gap-1">
+                    <span className="text-white text-xs opacity-0 group-hover:opacity-100 text-center px-1">
+                      {photo.description && <span className="block truncate">{photo.description}</span>}
+                      <span className="block">{new Date(photo.uploaded_at).toLocaleDateString('ru-RU')}</span>
                     </span>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          ) : (
+            <div className="text-center py-4 mb-3">
+              <p className="text-sm text-gray-400 dark:text-gray-500">Нет фотографий</p>
+            </div>
+          )}
+        </div>
 
         {/* Upload New Photo */}
-        {isInInventory && !isConfirmed && (
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 border border-gray-200 dark:border-gray-700">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-3 flex items-center gap-2">
-              <Camera className="w-5 h-5" />
-              Добавить фото
-            </h2>
-            
-            {newPhoto ? (
-              <div className="space-y-3">
-                <img
-                  src={newPhoto}
-                  alt="Предпросмотр"
-                  className="w-full h-48 object-cover rounded-lg"
-                />
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setNewPhoto(null)}
-                    className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition text-gray-700 dark:text-gray-300"
-                  >
-                    Отмена
-                  </button>
-                  <button
-                    onClick={handleUploadPhoto}
-                    disabled={uploadingPhoto}
-                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition disabled:opacity-50"
-                  >
-                    {uploadingPhoto ? (
-                      <span className="flex items-center justify-center gap-2">
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Загрузка...
-                      </span>
-                    ) : (
-                      'Загрузить'
-                    )}
-                  </button>
-                </div>
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 border border-gray-200 dark:border-gray-700">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-3 flex items-center gap-2">
+            <Camera className="w-5 h-5" />
+            Добавить фото
+          </h2>
+          
+          {newPhoto ? (
+            <div className="space-y-3">
+              <img
+                src={newPhoto}
+                alt="Предпросмотр"
+                className="w-full h-48 object-cover rounded-lg"
+              />
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setNewPhoto(null)}
+                  className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition text-gray-700 dark:text-gray-300"
+                >
+                  Отмена
+                </button>
+                <button
+                  onClick={handleUploadPhoto}
+                  disabled={uploadingPhoto}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition disabled:opacity-50"
+                >
+                  {uploadingPhoto ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Загрузка...
+                    </span>
+                  ) : (
+                    'Загрузить'
+                  )}
+                </button>
               </div>
-            ) : (
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full px-4 py-3 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg text-sm hover:border-blue-500 dark:hover:border-blue-400 transition text-gray-600 dark:text-gray-400"
-              >
-                <Camera className="w-6 h-6 mx-auto mb-2" />
-                <span>Сделать фото или выбрать файл</span>
-              </button>
-            )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handlePhotoUpload}
-              className="hidden"
-            />
-          </div>
-        )}
+            </div>
+          ) : (
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="w-full px-4 py-3 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg text-sm hover:border-blue-500 dark:hover:border-blue-400 transition text-gray-600 dark:text-gray-400"
+            >
+              <Camera className="w-6 h-6 mx-auto mb-2" />
+              <span>Сделать фото или выбрать файл</span>
+            </button>
+          )}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handlePhotoUpload}
+            className="hidden"
+          />
+        </div>
 
         {/* Confirm Actions */}
         {isInInventory && !isConfirmed && (

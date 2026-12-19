@@ -1,6 +1,6 @@
 import React from 'react';
 import { Mail, X, Loader2 } from 'lucide-react';
-import { useAuth } from '../hooks/useAuth';
+import { useAuth } from '../../hooks/useAuth';
 import toast from 'react-hot-toast';
 
 const EmailVerificationBanner: React.FC = () => {

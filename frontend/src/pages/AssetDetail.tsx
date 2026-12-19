@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Image } from 'lucide-react';
+import { Image, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 import AssetPhotoGallery from '../components/assets/AssetPhotoGallery';
 
 const AssetDetail: React.FC = () => {
@@ -231,6 +231,34 @@ const AssetDetail: React.FC = () => {
                 {asset.description || 'Нет описания'}
               </dd>
             </div>
+            
+            {/* Срок полезного использования */}
+            {asset.useful_life_remaining_days !== undefined && (
+              <div className="sm:col-span-2">
+                <dt className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">Срок полезного использования</dt>
+                <div className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border ${
+                  asset.useful_life_expired
+                    ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                    : asset.useful_life_remaining_days !== null && asset.useful_life_remaining_days <= 30
+                      ? 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                      : 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 border-green-200 dark:border-green-800'
+                }`}>
+                  {asset.useful_life_expired ? (
+                    <XCircle className="w-5 h-5 shrink-0" />
+                  ) : asset.useful_life_remaining_days !== null && asset.useful_life_remaining_days <= 30 ? (
+                    <AlertTriangle className="w-5 h-5 shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-5 h-5 shrink-0" />
+                  )}
+                  <span className="text-sm font-medium">
+                    {asset.useful_life_expired
+                      ? `Истёк ${asset.useful_life_expiry_date ? new Date(asset.useful_life_expiry_date).toLocaleDateString('ru-RU') : '—'}`
+                      : `Осталось ${asset.useful_life_remaining_days} дн. (до ${asset.useful_life_expiry_date ? new Date(asset.useful_life_expiry_date).toLocaleDateString('ru-RU') : '—'})`
+                    }
+                  </span>
+                </div>
+              </div>
+            )}
             <div className="sm:col-span-2">
               <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Примечания</dt>
               <dd className="mt-1 text-sm text-gray-900 dark:text-gray-100 whitespace-pre-wrap">
