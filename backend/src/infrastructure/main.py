@@ -278,35 +278,56 @@ def startup_event():
     """Запуск при старте приложения."""
     global notification_scheduler
     
+    logger.info("=== Startup sequence starting ===")
+    
     # 1. Применяем миграции БД (защитный механизм — авто-применение alembic)
-    run_migrations()
+    try:
+        run_migrations()
+        logger.info("Migrations completed successfully")
+    except Exception as e:
+        logger.error(f"Migrations failed: {e}", exc_info=True)
     
     # 2. Инициализируем таблицы и админа
-    init_db()
-    get_or_create_admin()
+    try:
+        init_db()
+        logger.info("init_db() completed")
+    except Exception as e:
+        logger.error(f"init_db() failed: {e}", exc_info=True)
+    
+    try:
+        get_or_create_admin()
+        logger.info("get_or_create_admin() completed")
+    except Exception as e:
+        logger.error(f"get_or_create_admin() failed: {e}", exc_info=True)
+    
     try:
         db = SessionLocal()
         seed_asset_types(db)
         seed_notification_templates(db)
         seed_notification_settings(db)
         db.close()
+        logger.info("Seed data completed")
     except Exception as e:
-        logger.warning(f"Could not seed data: {e}")
+        logger.warning(f"Could not seed data: {e}", exc_info=True)
     
     # Запуск планировщика уведомлений
-    notification_scheduler = NotificationScheduler(interval_seconds=3600)  # 1 час
-    notification_scheduler.start()
-    
-    # Запускаем генерацию уведомлений при старте
     try:
-        results = notification_scheduler.run_once()
-        total = sum(results.values())
-        if total > 0:
-            logger.info(f"Startup notification generation: {total} notifications created")
+        notification_scheduler = NotificationScheduler(interval_seconds=3600)  # 1 час
+        notification_scheduler.start()
+        logger.info("Notification scheduler started")
+        
+        # Запускаем генерацию уведомлений при старте
+        try:
+            results = notification_scheduler.run_once()
+            total = sum(results.values())
+            if total > 0:
+                logger.info(f"Startup notification generation: {total} notifications created")
+        except Exception as e:
+            logger.error(f"Failed to generate notifications at startup: {e}", exc_info=True)
     except Exception as e:
-        logger.error(f"Failed to generate notifications at startup: {e}")
+        logger.error(f"Notification scheduler failed: {e}", exc_info=True)
     
-    logger.info("Application started with notification scheduler")
+    logger.info("=== Application started successfully ===")
 
 
 @app.exception_handler(RequestValidationError)
