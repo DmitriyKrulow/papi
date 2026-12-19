@@ -1,12 +1,16 @@
 # src/main.py
 import os
 import logging
+import sys
 from datetime import datetime
 
+print("=== MAIN MODULE IMPORTING ===", flush=True)
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, HTMLResponse, RedirectResponse
+
+print("=== FASTAPI IMPORTED ===", flush=True)
 
 from src.infrastructure.db.init_db import init_db, get_or_create_admin, run_migrations
 from src.infrastructure.db.session import SessionLocal
@@ -14,7 +18,7 @@ from src.infrastructure.db.models.asset_type_config import seed_asset_types
 from src.core.services.notification_scheduler import NotificationScheduler
 import logging
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.INFO, stream=sys.stdout, format='%(asctime)s %(levelname)s %(name)s %(message)s')
 logger = logging.getLogger(__name__)
 
 # Создаем необходимые папки
@@ -278,43 +282,58 @@ def startup_event():
     """Запуск при старте приложения."""
     global notification_scheduler
     
+    print("=== STARTUP EVENT STARTING ===", flush=True)
     logger.info("=== Startup sequence starting ===")
     
     # 1. Применяем миграции БД (защитный механизм — авто-применение alembic)
     try:
+        print("  [1/5] Running migrations...", flush=True)
         run_migrations()
         logger.info("Migrations completed successfully")
+        print("  [1/5] OK", flush=True)
     except Exception as e:
         logger.error(f"Migrations failed: {e}", exc_info=True)
+        print(f"  [1/5] FAILED: {e}", flush=True)
     
     # 2. Инициализируем таблицы и админа
     try:
+        print("  [2/5] init_db...", flush=True)
         init_db()
         logger.info("init_db() completed")
+        print("  [2/5] OK", flush=True)
     except Exception as e:
         logger.error(f"init_db() failed: {e}", exc_info=True)
+        print(f"  [2/5] FAILED: {e}", flush=True)
     
     try:
+        print("  [3/5] get_or_create_admin...", flush=True)
         get_or_create_admin()
         logger.info("get_or_create_admin() completed")
+        print("  [3/5] OK", flush=True)
     except Exception as e:
         logger.error(f"get_or_create_admin() failed: {e}", exc_info=True)
+        print(f"  [3/5] FAILED: {e}", flush=True)
     
     try:
+        print("  [4/5] seed data...", flush=True)
         db = SessionLocal()
         seed_asset_types(db)
         seed_notification_templates(db)
         seed_notification_settings(db)
         db.close()
         logger.info("Seed data completed")
+        print("  [4/5] OK", flush=True)
     except Exception as e:
         logger.warning(f"Could not seed data: {e}", exc_info=True)
+        print(f"  [4/5] WARNING: {e}", flush=True)
     
     # Запуск планировщика уведомлений
     try:
+        print("  [5/5] Notification scheduler...", flush=True)
         notification_scheduler = NotificationScheduler(interval_seconds=3600)  # 1 час
         notification_scheduler.start()
         logger.info("Notification scheduler started")
+        print("  [5/5] Scheduler OK", flush=True)
         
         # Запускаем генерацию уведомлений при старте
         try:
@@ -324,9 +343,12 @@ def startup_event():
                 logger.info(f"Startup notification generation: {total} notifications created")
         except Exception as e:
             logger.error(f"Failed to generate notifications at startup: {e}", exc_info=True)
+            print(f"  [5/5] Scheduler run_once error: {e}", flush=True)
     except Exception as e:
         logger.error(f"Notification scheduler failed: {e}", exc_info=True)
+        print(f"  [5/5] Scheduler FAILED: {e}", flush=True)
     
+    print("=== STARTUP EVENT COMPLETE ===", flush=True)
     logger.info("=== Application started successfully ===")
 
 
