@@ -17,11 +17,14 @@ interface User {
     position?: string;
     department?: string;
   } | null;
+  password_expired?: boolean;
+  email_verified?: boolean;
 }
 
 interface UserToken {
   access_token: string;
   token_type: string;
+  password_expired?: boolean;
 }
 
 interface UserLogin {
@@ -56,6 +59,7 @@ interface AuthContextType {
   getCurrentUser: () => Promise<User | null>;
   updateProfile: (profileData: UserProfile) => Promise<User>;
   changePassword: (oldPassword: string, newPassword: string) => Promise<boolean>;
+  changePasswordAndRedirect: (oldPassword: string, newPassword: string, onPasswordChanged: () => void) => Promise<boolean>;
   isAuthenticated: boolean;
   isAdmin: boolean;
 }
@@ -104,6 +108,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       const response = await axios.post<UserToken>('/api/auth/login', credentials);
       const token = response.data.access_token;
+      const passwordExpired = response.data.password_expired || false;
       setToken(token);
       localStorage.setItem('token', token);
       
@@ -111,8 +116,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         headers: { Authorization: `Bearer ${token}` },
       });
       
-      setUser(meResponse.data);
-      localStorage.setItem('user', JSON.stringify(meResponse.data));
+      const userData = meResponse.data;
+      userData.password_expired = passwordExpired;
+      setUser(userData);
+      localStorage.setItem('user', JSON.stringify(userData));
       
       return response.data;
     } catch (err) {
@@ -173,6 +180,31 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return null;
     }
   }, []);
+
+  const changePasswordAndRedirect = useCallback(async (oldPassword: string, newPassword: string, onPasswordChanged: () => void) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const storedToken = localStorage.getItem('token');
+      if (!storedToken) throw new Error('Not authenticated');
+      await axios.post('/api/auth/change-password', {
+        old_password: oldPassword,
+        new_password: newPassword,
+      }, {
+        headers: { Authorization: `Bearer ${storedToken}` },
+      });
+      // После смены пароля — перезагружаем пользователя (password_expired станет false)
+      await getCurrentUser();
+      onPasswordChanged();
+      return true;
+    } catch (err) {
+      const axiosError = err as AxiosError;
+      setError(axiosError.message || 'Failed to change password');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [getCurrentUser]);
 
   const updateProfile = useCallback(async (profileData: UserProfile) => {
     setLoading(true);
@@ -257,6 +289,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       getCurrentUser,
       updateProfile,
       changePassword,
+      changePasswordAndRedirect,
       isAuthenticated,
       isAdmin,
     }}>

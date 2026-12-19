@@ -49,6 +49,7 @@ interface User {
   max_user_id?: string;
   role: string;
   is_active: boolean;
+  email_verified?: boolean;
   linked_employee_id?: number | null;
   linked_employee?: {
     id: number;
@@ -650,6 +651,33 @@ const AdminPanel: React.FC = () => {
     }
   };
 
+  const handleEmailVerifiedChange = async (userId: number, newEmailVerified: boolean) => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`/api/admin/users/${userId}/email-verified`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email_verified: newEmailVerified }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update email verified');
+      }
+
+      setUsers(users.map(u => 
+        u.id === userId ? { ...u, email_verified: newEmailVerified } : u
+      ));
+      toast.success(newEmailVerified ? 'Email подтверждён' : 'Подтверждение email отменено');
+    } catch (err) {
+      setError('Ошибка при изменении статуса email');
+      console.error(err);
+      toast.error('Ошибка изменения статуса email');
+    }
+  };
+
   const handleViewUser = async (userId: number) => {
     try {
       const token = localStorage.getItem('token');
@@ -1192,6 +1220,7 @@ const AdminPanel: React.FC = () => {
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">ФИО</th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Сотрудник</th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Роль</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Email</th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Статус</th>
                         <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Действия</th>
                       </tr>
@@ -1199,7 +1228,7 @@ const AdminPanel: React.FC = () => {
                     <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                       {users.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="px-6 py-4 text-center text-gray-500 dark:text-gray-400">
+                          <td colSpan={9} className="px-6 py-4 text-center text-gray-500 dark:text-gray-400">
                             Пользователей пока нет
                           </td>
                         </tr>
@@ -1233,6 +1262,27 @@ const AdminPanel: React.FC = () => {
                                 <option value="admin">Администратор</option>
                                 <option value="responsible">Ответственный</option>
                               </select>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <button
+                                onClick={() => handleEmailVerifiedChange(user.id, !user.email_verified)}
+                                className="flex items-center gap-1 hover:opacity-80 transition"
+                                title={user.email_verified ? 'Email подтверждён (нажмите, чтобы отменить)' : 'Email не подтверждён (нажмите, чтобы подтвердить)'}
+                              >
+                                {user.email_verified ? (
+                                  <span className="text-green-600 dark:text-green-400">
+                                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                                    </svg>
+                                  </span>
+                                ) : (
+                                  <span className="text-red-600 dark:text-red-400">
+                                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                                    </svg>
+                                  </span>
+                                )}
+                              </button>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               <span className={`px-2 py-1 text-xs rounded-full ${user.is_active ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'}`}>

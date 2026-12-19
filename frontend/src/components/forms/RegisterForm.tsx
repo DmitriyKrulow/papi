@@ -37,8 +37,14 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onSubmit, loading = false }
     
     if (!formData.password) {
       newErrors.password = 'Обязательное поле';
-    } else if (formData.password.length < 6) {
-      newErrors.password = 'Минимум 6 символов';
+    } else if (formData.password.length < 8) {
+      newErrors.password = 'Минимум 8 символов';
+    } else if (!/[A-Z]/.test(formData.password)) {
+      newErrors.password = 'Минимум одна заглавная буква';
+    } else if (!/[0-9]/.test(formData.password)) {
+      newErrors.password = 'Минимум одна цифра';
+    } else if (!/[!@#$%^&*()_+\-=\[\]{};':"\|,.<>\/?`~]/.test(formData.password)) {
+      newErrors.password = 'Минимум один спецсимвол (!@#$%^&* и т.д.)';
     }
     
     if (!formData.confirmPassword) {

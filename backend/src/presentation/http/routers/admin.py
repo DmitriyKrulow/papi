@@ -69,6 +69,7 @@ async def list_users(
             "max_user_id": safe_str(getattr(u, 'max_user_id', None)),
             "role": safe_str(getattr(u, 'role', None)),
             "is_active": getattr(u, 'is_active', False),
+            "email_verified": getattr(u, 'email_verified', False),
             "allowed_ips": json.loads(u.allowed_ips) if u.allowed_ips else None,
             "linked_employee_id": getattr(u, 'linked_employee_id', None),
             "linked_employee": serialize_linked_employee(db, getattr(u, 'linked_employee_id', None)),
@@ -109,6 +110,7 @@ async def get_user(
         "phone": safe_str(getattr(user, 'phone', None)),
         "role": safe_str(getattr(user, 'role', None)),
         "is_active": getattr(user, 'is_active', False),
+        "email_verified": getattr(user, 'email_verified', False),
         "allowed_ips": json.loads(user.allowed_ips) if user.allowed_ips else None,
         "linked_employee_id": user.linked_employee_id,
         "linked_employee": linked_emp,
@@ -193,6 +195,7 @@ async def create_user(
         "max_user_id": safe_str(getattr(user, 'max_user_id', None)),
         "role": safe_str(getattr(user, 'role', None)),
         "is_active": getattr(user, 'is_active', False),
+        "email_verified": getattr(user, 'email_verified', False),
         "linked_employee_id": user.linked_employee_id,
         "created_at": safe_isoformat(getattr(user, 'created_at', None)),
     }
@@ -255,6 +258,8 @@ async def update_user(
             if not emp:
                 raise HTTPException(status_code=400, detail="Employee not found")
         user.linked_employee_id = linked_id
+    if "email_verified" in user_data:
+        user.email_verified = bool(user_data["email_verified"])  # type: ignore
     
     user.updated_at = datetime.now()
     db.commit()
@@ -280,6 +285,7 @@ async def update_user(
         "phone": safe_str(getattr(user, 'phone', None)),
         "role": safe_str(getattr(user, 'role', None)),
         "is_active": getattr(user, 'is_active', False),
+        "email_verified": getattr(user, 'email_verified', False),
         "allowed_ips": json.loads(user.allowed_ips) if user.allowed_ips else None,
         "linked_employee_id": user.linked_employee_id,
         "linked_employee": linked_emp,
@@ -374,6 +380,35 @@ async def update_user_status(
         "id": getattr(user, 'id', None),
         "username": safe_str(getattr(user, 'username', None)),
         "is_active": getattr(user, 'is_active', False),
+    }
+
+
+@router.put("/users/{user_id}/email-verified")
+async def update_user_email_verified(
+    user_id: int,
+    email_verified_data: dict = Body(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_admin),
+):
+    """Подтвердить/отменить подтверждение email пользователя (только для админов)"""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    email_verified = email_verified_data.get("email_verified")
+    if email_verified is None:
+        raise HTTPException(status_code=400, detail="email_verified is required")
+    
+    user.email_verified = bool(email_verified)  # type: ignore
+    user.updated_at = datetime.now()
+    db.commit()
+    db.refresh(user)
+    
+    return {
+        "id": getattr(user, 'id', None),
+        "username": safe_str(getattr(user, 'username', None)),
+        "email": safe_str(getattr(user, 'email', None)),
+        "email_verified": getattr(user, 'email_verified', False),
     }
 
 

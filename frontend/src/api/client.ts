@@ -51,7 +51,9 @@ api.interceptors.response.use(
         localStorage.removeItem('user');
         
         if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
-          window.location.href = '/login';
+          const currentPath = window.location.pathname + window.location.search + window.location.hash;
+          const encoded = encodeURIComponent(currentPath);
+          window.location.href = `/login?redirect=${encoded}`;
         }
       } finally {
         isLoggingOut = false;

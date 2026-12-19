@@ -7,14 +7,30 @@ const Login: React.FC = () => {
   const { login, loading, error, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
 
-  // Куда вернуться после входа. PrivateRoute/AdminRoute кладут сюда исходный путь,
-  // чтобы после авторизации пользователь попал на нужный актив (например, из QR-кода
-  // бирки), а не на общий список.
+  // 1) React Router state (SPA-навигация через PrivateRoute/AdminRoute)
   const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } })?.from;
-  const redirectTo = from?.pathname
-    ? `${from.pathname}${from.search || ''}${from.hash || ''}`
-    : '/assets';
+  // 2) Query-параметр ?redirect= (жёсткий редирект через window.location.href,
+  //    например при истечении токена в axios interceptor)
+  const redirectQuery = searchParams.get('redirect');
+
+  let redirectTo = '/assets';
+
+  if (from?.pathname) {
+    redirectTo = `${from.pathname}${from.search || ''}${from.hash || ''}`;
+  } else if (redirectQuery) {
+    // Декодируем и валидируем: разрешаем только относительные пути
+    try {
+      const decoded = decodeURIComponent(redirectQuery);
+      // Разрешаем только пути, начинающиеся с '/' и не содержащие '../' или '//'
+      if (/^\/[^:]*$/.test(decoded) && !decoded.includes('..') && !decoded.startsWith('//')) {
+        redirectTo = decoded;
+      }
+    } catch {
+      // Если не удалось декодировать — используем дефолт
+    }
+  }
 
   React.useEffect(() => {
     if (isAuthenticated) {

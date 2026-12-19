@@ -59,6 +59,8 @@ def register(user: RegisterRequest, db: Session = Depends(get_db)):
         password_hash=str(password_hash),
         role="user",
         is_active=False,
+        email_verified=False,
+        last_password_change=datetime.now(),
         created_at=datetime.now(),
         updated_at=datetime.now(),
     )
@@ -123,6 +125,17 @@ def login(
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Authentication error: {str(e)}")
 
+    # Проверяем истечение пароля (2 месяца = 60 дней)
+    PASSWORD_EXPIRE_DAYS = 60
+    password_expired = False
+    if user.last_password_change:
+        days_since_change = (datetime.now() - user.last_password_change).days
+        if days_since_change >= PASSWORD_EXPIRE_DAYS:
+            password_expired = True
+    
+    # Проверяем подтверждение email
+    email_verified = bool(user.email_verified)
+    
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = _create_access_token(
         data={"sub": user.username, "role": user.role},
@@ -136,7 +149,7 @@ def login(
         expires_delta=refresh_expires,
     )
     
-    logger.info(f"[Auth] Login successful for user: {user.username}")
+    logger.info(f"[Auth] Login successful for user: {user.username}, password_expired: {password_expired}")
     
     # Логирование в аудит
     try:
@@ -150,6 +163,8 @@ def login(
         access_token=access_token,
         refresh_token=refresh_token,
         token_type="bearer",
+        password_expired=password_expired,
+        email_verified=email_verified,
     )
 
 
@@ -217,6 +232,7 @@ def change_password(
     # Устанавливаем новый пароль
     new_hash = PasswordHash.from_plain_password(change_request.new_password)
     user.password_hash = str(new_hash)
+    user.last_password_change = datetime.now()
     user.updated_at = datetime.now()
     db.commit()
     db.refresh(user)
@@ -234,11 +250,19 @@ def change_password(
     )
 
 
-@router.get("/me", response_model=UserResponse)
+@router.get("/me")
 def get_me(current_user: User = Depends(get_current_user)):
     import logging
     logger = logging.getLogger(__name__)
     logger.info(f"[Auth] get_me called for user: {current_user.username}")
+    
+    # Проверяем истечение пароля (2 месяца = 60 дней)
+    PASSWORD_EXPIRE_DAYS = 60
+    password_expired = False
+    if current_user.last_password_change:
+        days_since_change = (datetime.now() - current_user.last_password_change).days
+        if days_since_change >= PASSWORD_EXPIRE_DAYS:
+            password_expired = True
     
     # Prepare linked_employee data
     linked_employee_data = None
@@ -266,6 +290,8 @@ def get_me(current_user: User = Depends(get_current_user)):
         linked_employee=linked_employee_data,
         created_at=current_user.created_at,
         updated_at=current_user.updated_at,
+        password_expired=password_expired,
+        email_verified=bool(current_user.email_verified),
     )
 
 

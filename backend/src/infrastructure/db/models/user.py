@@ -29,12 +29,14 @@ class User(Base):
     phone = Column(String(50), nullable=True)
 
     password_hash = Column(String(255), nullable=True)
+    last_password_change = Column(DateTime, nullable=True, comment="Дата последней смены пароля (для принудительной смены раз в 2 месяца)")
 
     # ID пользователя для MAX chat
     max_user_id = Column(String(100), nullable=True, comment="Идентификатор пользователя в MAX chat")
 
     role = Column(String(50), nullable=False, default="user")
     is_active = Column(Boolean, nullable=False, default=True)
+    email_verified = Column(Boolean, nullable=False, default=False, comment="Подтверждён ли email пользователя")
     allowed_ips = Column(Text, nullable=True, comment="JSON-список разрешённых IP для администраторов (whitelist)")
     
     # Связь пользователя с сотрудником (один-к-одному)

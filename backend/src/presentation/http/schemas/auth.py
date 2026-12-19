@@ -18,13 +18,15 @@ class UserBase(BaseModel):
 
 
 def _validate_password(value: str) -> str:
-    """Validate password strength: min 8 chars, letters + digits."""
+    """Validate password strength: min 8 chars, uppercase, digit, special char."""
     if len(value) < 8:
-        raise ValueError("Password must contain at least 8 characters")
-    if not re.search(r"[A-Za-z]", value):
-        raise ValueError("Password must contain at least one letter")
+        raise ValueError("Пароль должен содержать минимум 8 символов")
+    if not re.search(r"[A-Z]", value):
+        raise ValueError("Пароль должен содержать минимум одну заглавную букву")
     if not re.search(r"[0-9]", value):
-        raise ValueError("Password must contain at least one digit")
+        raise ValueError("Пароль должен содержать минимум одну цифру")
+    if not re.search(r"[!@#$%^&*()_+\-=\[\]{};':\"\\|,.<>\/?`~]", value):
+        raise ValueError("Пароль должен содержать минимум один спецсимвол (!@#$%^&* и т.д.)")
     return value
 
 
@@ -53,6 +55,8 @@ class UserResponse(UserBase):
     created_at: datetime = Field(..., description="Created timestamp")
     updated_at: datetime = Field(..., description="Last updated timestamp")
     linked_employee: Optional[dict] = Field(None, description="Linked employee data")
+    password_expired: bool = Field(False, description="Требуется ли смена пароля (истёк срок 2 месяца)")
+    email_verified: bool = Field(False, description="Подтверждён ли email")
 
 
 class UserLogin(BaseModel):
@@ -64,6 +68,8 @@ class UserToken(BaseModel):
     access_token: str = Field(..., description="JWT access token")
     refresh_token: str = Field(..., description="JWT refresh token")
     token_type: str = Field("bearer", description="Token type")
+    password_expired: bool = Field(False, description="Требуется ли смена пароля (истёк срок 2 месяца)")
+    email_verified: bool = Field(False, description="Подтверждён ли email")
 
 
 class TokenData(BaseModel):

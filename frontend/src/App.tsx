@@ -1,12 +1,13 @@
 // frontend/src/App.tsx
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './hooks/useTheme';
 import { useAuth } from './hooks/useAuth';
 import Sidebar from './components/navigation/Sidebar';
 import TopBar from './components/common/TopBar';
 import AccessDenied from './components/common/AccessDenied';
+import EmailVerificationBanner from './components/common/EmailVerificationBanner';
 import { Toaster } from 'react-hot-toast';
 import './index.css';
 
@@ -40,6 +41,8 @@ const ReconciliationPage = lazy(() => import('./pages/ReconciliationPage'));
 const NormsPage = lazy(() => import('./pages/NormsPage'));
 const Warehouse = lazy(() => import('./pages/Warehouse'));
 const RoomInventoryPrint = lazy(() => import('./pages/RoomInventoryPrint'));
+const ForcePasswordChange = lazy(() => import('./pages/ForcePasswordChange'));
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
 
 // Фолбэк для лениво загружаемых страниц
 const PageLoader: React.FC = () => (
@@ -332,6 +335,16 @@ function App() {
                 </AdminRoute>
               } />
               
+              {/* Принудительная смена пароля (доступно всем авторизованным) */}
+              <Route path="/force-password-change" element={
+                <PrivateRoute>
+                  <ForcePasswordChange />
+                </PrivateRoute>
+              } />
+              
+              {/* Подтверждение email (публичный маршрут по ссылке из письма) */}
+              <Route path="/verify-email" element={<VerifyEmail />} />
+              
               {/* 404 - перенаправление на главную */}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
@@ -362,6 +375,31 @@ function App() {
   );
 }
 
+// Компонент проверки истечения пароля — перенаправляет на /force-password-change
+const CheckPasswordExpiry: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+
+  React.useEffect(() => {
+    if (isAuthenticated && user?.password_expired) {
+      navigate('/force-password-change', { replace: true });
+    }
+  }, [isAuthenticated, user?.password_expired, navigate]);
+
+  if (isAuthenticated && user?.password_expired) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-10 h-10 mx-auto mb-3 border-4 border-gray-200 dark:border-graphite-800 border-t-blue-500 rounded-full animate-spin" />
+          <p className="text-gray-500 dark:text-gray-400 text-sm">Проверка статуса пароля...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+};
+
 // Компонент layout с боковой панелью и верхней панелью
 const LayoutWithSidebar: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated } = useAuth();
@@ -382,8 +420,9 @@ const LayoutWithSidebar: React.FC<{ children: React.ReactNode }> = ({ children }
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar />
+        <EmailVerificationBanner />
         <main className="flex-grow px-4 py-6 lg:px-6 lg:py-8">
-          {children}
+          <CheckPasswordExpiry>{children}</CheckPasswordExpiry>
         </main>
       </div>
     </div>

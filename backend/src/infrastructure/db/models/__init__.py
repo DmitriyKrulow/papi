@@ -44,6 +44,7 @@ from .room_inventory_print import RoomInventoryPrint
 from .transfer_act import TransferAct
 from .asset_transfer_history import AssetTransferHistory
 from .asset_unit import AssetUnit
+from .email_verification_token import EmailVerificationToken
 
 __all__ = [
     "Base",
@@ -81,4 +82,5 @@ __all__ = [
     "AssetTransferHistory",
     "WarehouseLocation",
     "AssetUnit",
+    "EmailVerificationToken",
 ]

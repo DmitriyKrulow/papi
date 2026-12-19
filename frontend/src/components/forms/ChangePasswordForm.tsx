@@ -24,8 +24,14 @@ const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({ onSubmit, loadi
     
     if (!formData.newPassword) {
       newErrors.newPassword = 'Обязательное поле';
-    } else if (formData.newPassword.length < 6) {
-      newErrors.newPassword = 'Минимум 6 символов';
+    } else if (formData.newPassword.length < 8) {
+      newErrors.newPassword = 'Минимум 8 символов';
+    } else if (!/[A-Z]/.test(formData.newPassword)) {
+      newErrors.newPassword = 'Минимум одна заглавная буква';
+    } else if (!/[0-9]/.test(formData.newPassword)) {
+      newErrors.newPassword = 'Минимум одна цифра';
+    } else if (!/[!@#$%^&*()_+\-=\[\]{};':"\|,.<>\/?`~]/.test(formData.newPassword)) {
+      newErrors.newPassword = 'Минимум один спецсимвол (!@#$%^&* и т.д.)';
     }
     
     if (!formData.confirmPassword) {

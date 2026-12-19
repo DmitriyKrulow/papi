@@ -31,8 +31,11 @@ export function handleTokenExpired() {
   }
   
   // Если пользователь не на странице логина/регистрации - редиректим
+  // с сохранением текущего пути через ?redirect= (чтобы после входа попасть обратно)
   if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
-    window.location.href = '/login';
+    const currentPath = window.location.pathname + window.location.search + window.location.hash;
+    const encoded = encodeURIComponent(currentPath);
+    window.location.href = `/login?redirect=${encoded}`;
   }
   
   isLoggingOut = false;
