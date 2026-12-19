@@ -1,22 +1,31 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import LoginForm from '../components/forms/LoginForm';
 
 const Login: React.FC = () => {
   const { login, loading, error, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Куда вернуться после входа. PrivateRoute/AdminRoute кладут сюда исходный путь,
+  // чтобы после авторизации пользователь попал на нужный актив (например, из QR-кода
+  // бирки), а не на общий список.
+  const from = (location.state as { from?: { pathname?: string; search?: string; hash?: string } })?.from;
+  const redirectTo = from?.pathname
+    ? `${from.pathname}${from.search || ''}${from.hash || ''}`
+    : '/assets';
 
   React.useEffect(() => {
     if (isAuthenticated) {
-      navigate('/assets');
+      navigate(redirectTo, { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, redirectTo]);
 
   const handleSubmit = async (data: any) => {
     try {
       await login(data);
-      navigate('/assets');
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       console.error('Login failed:', err);
     }

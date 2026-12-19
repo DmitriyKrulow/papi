@@ -1,6 +1,6 @@
 // frontend/src/pages/InventoryAssetMobile.tsx
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import {
   ArrowLeft, CheckCircle2, XCircle, Loader2, Camera, ArrowRight, Wrench
@@ -43,6 +43,7 @@ interface ChangeOptions {
 
 const InventoryAssetMobile: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { getToken, user } = useAuth();
   const [searchParams] = useSearchParams();
   const params = useParams<{ assetId: string }>();
@@ -77,7 +78,8 @@ const InventoryAssetMobile: React.FC = () => {
       
       if (!token) {
         toast.error('Необходима авторизация');
-        navigate('/login');
+        // Сохраняем текущий путь, чтобы после входа вернуться к этому же активу
+        navigate('/login', { state: { from: location } });
         return;
       }
       

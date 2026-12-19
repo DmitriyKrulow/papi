@@ -1,6 +1,6 @@
 // frontend/src/App.tsx
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './hooks/useTheme';
 import { useAuth } from './hooks/useAuth';
@@ -108,15 +108,17 @@ class ErrorBoundary extends React.Component<
 // Компонент для защиты маршрутов (требуется авторизация)
 const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { loading, isAuthenticated, user } = useAuth();
+  const location = useLocation();
 
   // Если всё ещё загружается — показываем спиннер
   if (loading) {
     return <div className="flex justify-center items-center py-12"><div className="text-gray-500">⏳ Загрузка...</div></div>;
   }
   
-  // Если не авторизован — редиректим на логин
+  // Если не авторизован — редиректим на логин, сохраняя исходный путь,
+  // чтобы после входа вернуться именно сюда (например, на актив из QR-кода бирки)
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
   // Неактивированный (новый) пользователь: разделы закрыты до одобрения администратором.
@@ -137,15 +139,16 @@ const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 // Компонент для защиты админ-маршрутов (требуется роль admin)
 const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { loading, user, isAuthenticated } = useAuth();
+  const location = useLocation();
 
   // Если всё ещё загружается — показываем спиннер
   if (loading) {
     return <div className="flex justify-center items-center py-12"><div className="text-gray-500">⏳ Загрузка...</div></div>;
   }
   
-  // Если не авторизован — редиректим на логин
+  // Если не авторизован — редиректим на логин, сохраняя исходный путь
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: location }} />;
   }
   
   // Если авторизован, но не админ — редиректим на дашборд
