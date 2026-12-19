@@ -1,7 +1,7 @@
 """add last_password_change to users table
 
 Revision ID: 2026_12_19_0000_a1b2c3d4e5f6
-Revises: add_all_users_delete_cascade
+Revises: c1c791c0eab3
 Create Date: 2026-12-19
 
 Принудительная смена пароля раз в 2 месяца для безопасности.
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = '2026_12_19_0000_a1b2c3d4e5f6'
-down_revision = '2026_12_18_0002-add_all_users_delete_cascade'
+down_revision = 'c1c791c0eab3'
 branch_labels = None
 depends_on = None
 
