@@ -21,9 +21,9 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 # Copy application source
 COPY . .
 
-# Non-root user and uploads directory (mounted as a volume in compose)
+# Non-root user and directories for persistent data (mounted as volumes in compose)
 RUN useradd -m appuser \
-    && mkdir -p /app/uploads/documents /app/uploads/reports /app/uploads/inventory /app/uploads/asset_photos /app/uploads/prints /app/models \
+    && mkdir -p /app/uploads/documents /app/uploads/reports /app/uploads/inventory /app/uploads/asset_photos /app/uploads/prints /app/models /app/data /app/frontend/public/marking-logos \
     && chown -R appuser:appuser /app
 USER appuser
 

@@ -3,27 +3,53 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import {
-  ArrowLeft, CheckCircle2, XCircle, Loader2, Camera, ArrowRight, Wrench
+  ArrowLeft, CheckCircle2, XCircle, Loader2, Camera, ArrowRight, Wrench, ClipboardCheck
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { AssetStatusMap, AssetTypeNames } from '../types';
+import { formatMoney } from '../utils/helpers';
 
 interface Asset {
   id: number;
   inventory_number: string;
   name: string;
+  description?: string;
+  model?: string;
+  asset_type?: string;
   status?: string;
+  purchase_price?: number;
+  current_value?: number;
+  quantity?: number;
+  department_code?: string;
+  department_name?: string;
   responsible_person?: string;
-  purchase_date?: string;
+  employee_name?: string;
   location_address?: string;
   storage_address_name?: string;
+  manufacturer_name?: string;
+  serial_number?: string;
+  purchase_date?: string;
+  commissioning_date?: string;
+  warranty_expiry?: string;
+  depreciation_years?: number;
   last_inventory_date?: string;
+  last_inventory_by_name?: string;
   last_inventory_confirmed?: boolean;
+  is_active?: boolean;
   asset_photos?: Array<{
     id: number;
     photo_url: string;
     photo_category: string;
     uploaded_at: string;
   }>;
+}
+
+/** Активная инвентаризация (для перехода к отметке актива из QR-ссылки) */
+interface ActiveCheck {
+  id: number;
+  name: string;
+  check_type: string;
+  items: Array<{ asset_id: number; result?: string }>;
 }
 
 interface InventoryCheck {
@@ -41,6 +67,29 @@ interface ChangeOptions {
   employees: Array<{ id: number; full_name: string; position?: string }>;
 }
 
+/** Поле «Метка: значение» полной карточки актива — скрывается, если значение пустое */
+const DetailField: React.FC<{ label: string; value?: string | number | null }> = ({ label, value }) => {
+  if (value === undefined || value === null || value === '') return null;
+  return (
+    <div className="flex items-start gap-2 text-sm">
+      <span className="text-gray-500 dark:text-gray-400 w-32 shrink-0">{label}:</span>
+      <span className="text-gray-900 dark:text-gray-100 break-words min-w-0">{value}</span>
+    </div>
+  );
+};
+
+const fmtDateOnly = (dateStr?: string): string | undefined =>
+  dateStr ? new Date(dateStr).toLocaleDateString('ru-RU') : undefined;
+
+/** Цвета бейджа статуса актива (по AssetStatusMap.color) */
+const STATUS_BADGE: Record<string, string> = {
+  green: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300',
+  yellow: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300',
+  blue: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300',
+  gray: 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300',
+  red: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300',
+};
+
 const InventoryAssetMobile: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -53,6 +102,8 @@ const InventoryAssetMobile: React.FC = () => {
   
   const [asset, setAsset] = useState<Asset | null>(null);
   const [inventory, setInventory] = useState<InventoryCheck | null>(null);
+  // Активная инвентаризация, в которую входит этот актив (для кнопки перехода)
+  const [activeCheck, setActiveCheck] = useState<ActiveCheck | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState<'found' | 'missing' | 'skip' | null>(null);
   const [confirmResult, setConfirmResult] = useState<'found' | 'missing' | null>(null);
@@ -115,6 +166,33 @@ const InventoryAssetMobile: React.FC = () => {
               total_checked: invData.total_checked || 0,
             });
           }
+        }
+      } else {
+        // Переход по QR-ссылке без контекста инвентаризации: ищем активную
+        // инвентаризацию, в которую входит этот актив, чтобы показать кнопку перехода
+        try {
+          const activeRes = await fetch('/api/inventory-checks/active', {
+            headers: { 'Authorization': `Bearer ${token}` },
+          });
+          
+          if (activeRes.ok) {
+            const activeData = await activeRes.json();
+            if (activeData && Array.isArray(activeData.items)) {
+              const isInCheck = activeData.items.some(
+                (item: { asset_id: number }) => item.asset_id === assetId
+              );
+              if (isInCheck) {
+                setActiveCheck({
+                  id: activeData.id,
+                  name: activeData.name,
+                  check_type: activeData.check_type,
+                  items: activeData.items,
+                });
+              }
+            }
+          }
+        } catch {
+          // Отсутствие активной инвентаризации — не ошибка, просто нет кнопки
         }
       }
     } catch (err) {
@@ -452,10 +530,10 @@ const InventoryAssetMobile: React.FC = () => {
             Возможно, актив был удален или не существует
           </p>
           <button
-            onClick={() => navigate(checkId ? `/inventory-mobile?check_id=${checkId}` : '/inventory-mobile')}
+            onClick={() => navigate(checkId ? `/inventory-mobile?check_id=${checkId}` : '/assets')}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
           >
-            Вернуться к инвентаризации
+            {checkId ? 'Вернуться к инвентаризации' : 'К списку активов'}
           </button>
         </div>
       </div>
@@ -465,13 +543,19 @@ const InventoryAssetMobile: React.FC = () => {
   const isConfirmed = asset.last_inventory_confirmed;
   const isInInventory = inventory && assetId > 0;
 
+  // Статус и тип актива для полной карточки
+  const statusInfo = asset.status
+    ? (AssetStatusMap as Record<string, { label: string; color: string }>)[asset.status]
+    : undefined;
+  const typeInfo = asset.asset_type ? AssetTypeNames[asset.asset_type] : undefined;
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* Header */}
       <div className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700 sticky top-0 z-10">
         <div className="flex items-center justify-between p-4">
           <button
-            onClick={() => navigate(checkId ? `/inventory-mobile?check_id=${checkId}` : '/inventory-mobile')}
+            onClick={() => navigate(checkId ? `/inventory-mobile?check_id=${checkId}` : '/assets')}
             className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -504,56 +588,102 @@ const InventoryAssetMobile: React.FC = () => {
           </div>
         )}
 
-        {/* Asset Info — минимум как на маркировке */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 border border-gray-200 dark:border-gray-700">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-3">
-            {asset.name}
-          </h1>
-          
-          <div className="space-y-2 text-sm">
-            <div className="flex items-center gap-2">
-              <span className="text-gray-500 dark:text-gray-400 w-28 shrink-0">Инв. №:</span>
-              <span className="font-mono font-medium text-gray-900 dark:text-gray-100">
-                {asset.inventory_number}
-              </span>
-            </div>
-            
-            <div className="flex items-center gap-2">
-              <span className="text-gray-500 dark:text-gray-400 w-28 shrink-0">Статус:</span>
-              <span className={`px-2 py-0.5 rounded text-xs font-medium ${
-                asset.status === 'in_use' 
-                  ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                  : asset.status === 'retired'
-                  ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
-                  : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
-              }`}>
-                {asset.status === 'in_use' ? 'В использовании' : 
-                 asset.status === 'retired' ? 'Списан' :
-                 asset.status === 'in_storage' ? 'На складе' :
-                 asset.status || '—'}
-              </span>
-            </div>
-            
-            {asset.responsible_person && (
-              <div className="flex items-center gap-2">
-                <span className="text-gray-500 dark:text-gray-400 w-28 shrink-0">Ответственный:</span>
-                <span className="text-gray-900 dark:text-gray-100">{asset.responsible_person}</span>
+        {/* Активная инвентаризация — переход к отметке актива (при переходе по QR без check_id) */}
+        {!checkId && activeCheck && (
+          <div className="bg-amber-50 dark:bg-amber-900/20 rounded-lg p-4 border border-amber-200 dark:border-amber-800">
+            <div className="flex items-start gap-3">
+              <ClipboardCheck className="w-6 h-6 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold text-amber-900 dark:text-amber-200">
+                  Актив входит в активную инвентаризацию
+                </h3>
+                <p className="text-sm text-amber-700 dark:text-amber-300 mt-0.5">
+                  {activeCheck.name}
+                </p>
+                <button
+                  onClick={() => navigate(`/inventory/asset/${assetId}?check_id=${activeCheck.id}`)}
+                  className="mt-3 w-full px-4 py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition font-medium flex items-center justify-center gap-2"
+                >
+                  <ArrowRight className="w-5 h-5" />
+                  Перейти к инвентаризации
+                </button>
               </div>
-            )}
-            
-            {(asset.location_address || asset.storage_address_name) && (
-              <div className="flex items-center gap-2">
-                <span className="text-gray-500 dark:text-gray-400 w-28 shrink-0">Местоположение:</span>
-                <span className="text-gray-900 dark:text-gray-100">{asset.location_address || asset.storage_address_name}</span>
+            </div>
+          </div>
+        )}
+
+        {/* Asset Info — полная карточка данных актива */}
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+          {/* Шапка: название, инв. номер, статус */}
+          <div className="p-4 border-b border-gray-100 dark:border-gray-700">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 break-words">
+                  {asset.name}
+                </h1>
+                <p className="text-sm text-gray-500 dark:text-gray-400 font-mono mt-1">
+                  Инв. № {asset.inventory_number}
+                </p>
               </div>
-            )}
-            
-            {asset.purchase_date && (
-              <div className="flex items-center gap-2">
-                <span className="text-gray-500 dark:text-gray-400 w-28 shrink-0">Пост. на учёт:</span>
-                <span className="text-gray-900 dark:text-gray-100">
-                  {new Date(asset.purchase_date).toLocaleDateString('ru-RU')}
+              {statusInfo && (
+                <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium ${STATUS_BADGE[statusInfo.color] || STATUS_BADGE.gray}`}>
+                  {statusInfo.label}
                 </span>
+              )}
+            </div>
+            {typeInfo && (
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
+                {typeInfo.icon} {typeInfo.label}
+              </p>
+            )}
+          </div>
+
+          {/* Поля данных */}
+          <div className="p-4 space-y-2">
+            <DetailField label="Модель" value={asset.model} />
+            <DetailField label="Серийный №" value={asset.serial_number} />
+            <DetailField label="Производитель" value={asset.manufacturer_name} />
+            <DetailField label="Подразделение" value={asset.department_name || asset.department_code} />
+            <DetailField label="Ответственный" value={asset.responsible_person || asset.employee_name} />
+            <DetailField label="Местоположение" value={asset.location_address || asset.storage_address_name} />
+            <DetailField label="Стоимость покупки" value={asset.purchase_price != null ? formatMoney(asset.purchase_price) : undefined} />
+            <DetailField label="Текущая стоимость" value={asset.current_value != null ? formatMoney(asset.current_value) : undefined} />
+            <DetailField label="Срок службы" value={asset.depreciation_years ? `${asset.depreciation_years} лет` : undefined} />
+            <DetailField label="Дата покупки" value={fmtDateOnly(asset.purchase_date)} />
+            <DetailField label="Ввод в эксплуатац." value={fmtDateOnly(asset.commissioning_date)} />
+            <DetailField label="Гарантия до" value={fmtDateOnly(asset.warranty_expiry)} />
+            {asset.description && (
+              <div className="pt-2 mt-2 border-t border-gray-100 dark:border-gray-700">
+                <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Описание</p>
+                <p className="text-sm text-gray-900 dark:text-gray-100 whitespace-pre-wrap break-words">
+                  {asset.description}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Статус инвентаризации */}
+          <div className="px-4 py-3 bg-gray-50 dark:bg-gray-700/30 border-t border-gray-100 dark:border-gray-700 text-sm">
+            {asset.last_inventory_confirmed ? (
+              <div className="flex items-center gap-2 text-green-700 dark:text-green-300">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>
+                  Инвентаризация подтверждена{asset.last_inventory_date ? ` — ${fmtDateOnly(asset.last_inventory_date)}` : ''}
+                  {asset.last_inventory_by_name ? ` (проверял: ${asset.last_inventory_by_name})` : ''}
+                </span>
+              </div>
+            ) : asset.last_inventory_date ? (
+              <div className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                <ClipboardCheck className="w-4 h-4 shrink-0" />
+                <span>
+                  Последняя проверка: {fmtDateOnly(asset.last_inventory_date)}
+                  {asset.last_inventory_by_name ? ` (проверял: ${asset.last_inventory_by_name})` : ''}
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-gray-400 dark:text-gray-500">
+                <ClipboardCheck className="w-4 h-4 shrink-0" />
+                <span>Инвентаризация не проводилась</span>
               </div>
             )}
           </div>
