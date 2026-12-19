@@ -1,7 +1,7 @@
 # src/infrastructure/db/models/email_verification_token.py
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, Integer, String, Text
+from sqlalchemy import Column, DateTime, Index, Integer, String, Text
 from sqlalchemy.orm import declarative_base
 
 from . import Base
@@ -21,7 +21,7 @@ class EmailVerificationToken(Base):
 
     __table_args__ = (
         # Индекс для быстрого поиска по user_id и статусу used
-        Column("idx_email_verification_user", "user_id", "used"),
+        Index("idx_email_verification_user", "user_id", "used"),
     )
 
     def __repr__(self) -> str:
