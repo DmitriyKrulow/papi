@@ -9,6 +9,10 @@ from src.infrastructure.db.init_db import get_db
 from src.infrastructure.db.models.user import User
 from src.infrastructure.db.models.employee import Employee
 from src.infrastructure.db.models.brute_force_log import BruteForceLog
+from src.infrastructure.db.models.asset import Asset
+from src.infrastructure.db.models.asset_handover import AssetHandover
+from src.infrastructure.db.models.maintenance_event import MaintenanceEvent
+from src.infrastructure.db.models.password_reset_request import PasswordResetRequest
 from src.core.value_objects.password_hash import PasswordHash
 from src.presentation.http.dependencies.auth import get_current_admin
 
@@ -572,4 +576,66 @@ async def unlock_user(
         "user_id": getattr(user, "id", None),
         "username": safe_str(getattr(user, "username", None)),
         "deleted_logs": deleted,
+    }
+
+
+# ==================== Dashboard Stats ====================
+
+@router.get("/dashboard/stats")
+async def get_dashboard_stats(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_admin),
+):
+    """
+    Статистика для dashboard tiles: количество записей в основных сущностях.
+    """
+    # Пользователи
+    total_users = db.query(func.count(User.id)).scalar() or 0
+    active_users = db.query(func.count(User.id)).filter(User.is_active == True).scalar() or 0
+
+    # Сотрудники
+    total_employees = db.query(func.count(Employee.id)).scalar() or 0
+
+    # Заявки на сброс пароля
+    pending_requests = (
+        db.query(func.count(PasswordResetRequest.id))
+        .filter(PasswordResetRequest.status == "pending")
+        .scalar() or 0
+    )
+
+    # Поломки (maintenance events)
+    total_repairs = db.query(func.count(MaintenanceEvent.id)).scalar() or 0
+    active_repairs = (
+        db.query(func.count(MaintenanceEvent.id))
+        .filter(MaintenanceEvent.status == "open")
+        .scalar() or 0
+    )
+
+    # Передачи
+    total_handovers = db.query(func.count(AssetHandover.id)).scalar() or 0
+
+    # Активы
+    total_assets = db.query(func.count(Asset.id)).scalar() or 0
+
+    return {
+        "users": {
+            "total": total_users,
+            "active": active_users,
+        },
+        "employees": {
+            "total": total_employees,
+        },
+        "password_reset_requests": {
+            "pending": pending_requests,
+        },
+        "repairs": {
+            "total": total_repairs,
+            "active": active_repairs,
+        },
+        "handovers": {
+            "total": total_handovers,
+        },
+        "assets": {
+            "total": total_assets,
+        },
     }

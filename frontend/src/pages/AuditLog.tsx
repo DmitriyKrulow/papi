@@ -121,7 +121,7 @@ interface DiffDetail {
   new_value: any;
 }
 
-const AuditLogPage: React.FC = () => {
+const AuditLogPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const { isAuthenticated, user } = useAuth();
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [summary, setSummary] = useState<AuditSummary | null>(null);
@@ -248,6 +248,7 @@ const AuditLogPage: React.FC = () => {
       <main className="px-4 sm:px-6 lg:px-8 py-6 max-w-7xl mx-auto">
         {/* Заголовок */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
+          {!inline && (
           <div>
             <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-gray-100 mb-1">
               📜 Журнал аудита
@@ -256,6 +257,7 @@ const AuditLogPage: React.FC = () => {
               История всех значимых действий в системе
             </p>
           </div>
+          )}
           <button
             onClick={fetchData}
             disabled={loading}

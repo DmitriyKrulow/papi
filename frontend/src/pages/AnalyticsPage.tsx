@@ -27,7 +27,7 @@ interface BreakdownData {
   status_distribution: StatusDist[];
 }
 
-const AnalyticsPage: React.FC = () => {
+const AnalyticsPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const navigate = useNavigate();
   const [data, setData] = useState<BreakdownData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -88,33 +88,35 @@ const AnalyticsPage: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap justify-between items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <TrendingUp className="w-7 h-7 text-red-600" />
-            📈 Аналитика поломок
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Статистика по типам активов, которые чаще всего требуют ремонта
-          </p>
+      {!inline && (
+        <div className="flex flex-wrap justify-between items-center gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+              <TrendingUp className="w-7 h-7 text-red-600" />
+              📈 Аналитика поломок
+            </h1>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              Статистика по типам активов, которые чаще всего требуют ремонта
+            </p>
+          </div>
+          <div className="flex gap-2 items-center">
+            <label className="text-sm text-gray-600 dark:text-gray-400">Период:</label>
+            <select
+              value={months}
+              onChange={(e) => setMonths(Number(e.target.value))}
+              className="px-3 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-sm"
+            >
+              <option value={3}>3 мес</option>
+              <option value={6}>6 мес</option>
+              <option value={12}>12 мес</option>
+              <option value={24}>24 мес</option>
+            </select>
+            <button onClick={() => navigate('/dashboard')} className="text-blue-600 hover:text-blue-800 dark:text-blue-400 text-sm">
+              ← Назад на дашборд
+            </button>
+          </div>
         </div>
-        <div className="flex gap-2 items-center">
-          <label className="text-sm text-gray-600 dark:text-gray-400">Период:</label>
-          <select
-            value={months}
-            onChange={(e) => setMonths(Number(e.target.value))}
-            className="px-3 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-sm"
-          >
-            <option value={3}>3 мес</option>
-            <option value={6}>6 мес</option>
-            <option value={12}>12 мес</option>
-            <option value={24}>24 мес</option>
-          </select>
-          <button onClick={() => navigate('/dashboard')} className="text-blue-600 hover:text-blue-800 dark:text-blue-400 text-sm">
-            ← Назад на дашборд
-          </button>
-        </div>
-      </div>
+      )}
 
       {loading ? (
         <div className="flex justify-center items-center py-16">

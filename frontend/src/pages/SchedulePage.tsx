@@ -50,7 +50,7 @@ function isHoliday(y: number, m: number, d: number): boolean {
   return holidays.some(h => h.m === m && h.d === d);
 }
 
-function SchedulePage() {
+function SchedulePage({ inline }: { inline?: boolean }) {
   const { confirm, confirmModal } = useConfirm();
   const now = new Date();
   const [currentMonth, setCurrentMonth] = useState(now.getMonth());
@@ -226,6 +226,7 @@ function SchedulePage() {
       )}
 
       <main className="px-4 sm:px-6 lg:px-8 py-6 max-w-7xl mx-auto space-y-6">
+        {!inline && (
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div><h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-gray-100">Расписание</h1></div>
           <div className="flex gap-2">
@@ -244,6 +245,7 @@ function SchedulePage() {
             )}
           </div>
         </div>
+        )}
         {(error && <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm" role="alert">{error}</div>)}
         {(stats && <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           <div className="card-modern p-5">

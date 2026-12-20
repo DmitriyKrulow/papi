@@ -11,7 +11,7 @@ interface ArchiveStats {
   deleted?: Record<string, number>;
 }
 
-const AssetsDataPanel: React.FC = () => {
+const AssetsDataPanel: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const { getToken } = useAuth();
   const { confirm, confirmModal } = useConfirm();
 
@@ -140,6 +140,7 @@ const AssetsDataPanel: React.FC = () => {
     <div className="max-w-4xl mx-auto space-y-6">
       {confirmModal}
 
+      {!inline && (
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
           <Database className="w-7 h-7 text-blue-600" />
@@ -149,6 +150,7 @@ const AssetsDataPanel: React.FC = () => {
           Полный архив системы: все таблицы в Excel и файлы документов.
         </p>
       </div>
+      )}
 
       <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
         <div className="flex gap-3">

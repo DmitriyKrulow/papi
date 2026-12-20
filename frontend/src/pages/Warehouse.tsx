@@ -66,7 +66,7 @@ interface RenameModal {
   loading: boolean;
 }
 
-const Warehouse: React.FC = () => {
+const Warehouse: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const { confirm, confirmModal } = useConfirm();
   const [rooms, setRooms] = useState<WarehouseRoom[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -580,6 +580,7 @@ const Warehouse: React.FC = () => {
     <div className="space-y-6">
       {confirmModal}
       {/* Header */}
+      {!inline && (
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
           <Boxes className="w-7 h-7 text-blue-600 dark:text-blue-400" />
@@ -587,6 +588,7 @@ const Warehouse: React.FC = () => {
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Управление помещениями и структурой хранения</p>
       </div>
+      )}
 
       {/* Error */}
       {error && (

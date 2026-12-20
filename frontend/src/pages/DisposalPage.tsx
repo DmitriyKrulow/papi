@@ -15,7 +15,7 @@ interface DisposalRecord {
   new_values?: any;
 }
 
-const DisposalPage: React.FC = () => {
+const DisposalPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const [history, setHistory] = useState<DisposalRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +73,7 @@ const DisposalPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">🗑️ Списание активов</h2>
+      {!inline && <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">🗑️ Списание активов</h2>}
 
       <div className="bg-white dark:bg-gray-800 shadow rounded-lg p-6 border border-gray-100 dark:border-gray-700">
         <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-4">

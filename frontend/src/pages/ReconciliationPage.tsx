@@ -14,7 +14,7 @@ interface ReconciliationItem {
   created_at: string;
 }
 
-const ReconciliationPage: React.FC = () => {
+const ReconciliationPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const [records, setRecords] = useState<ReconciliationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +56,7 @@ const ReconciliationPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">🔄 Ежемесячная сверка</h2>
+        {!inline && <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">🔄 Ежемесячная сверка</h2>}
         <select
           value={selectedYear}
           onChange={(e) => setSelectedYear(e.target.value)}

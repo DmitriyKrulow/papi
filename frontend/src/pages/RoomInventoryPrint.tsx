@@ -50,7 +50,7 @@ interface RoomInventoryPrint {
 
 type TabType = 'print' | 'list' | 'transfer' | 'history';
 
-const RoomInventoryPrint: React.FC = () => {
+const RoomInventoryPrint: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const { token } = useAuth();
   const { confirm, confirmModal } = useConfirm();
   const [activeTab, setActiveTab] = useState<TabType>('print');
@@ -244,7 +244,7 @@ const RoomInventoryPrint: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto">
       {confirmModal}
-      <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">📋 Описи помещений</h1>
+      {!inline && <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">📋 Описи помещений</h1>}
 
       {/* Tabs */}
       <div className="flex gap-2 mb-6 border-b border-gray-200 dark:border-gray-700">

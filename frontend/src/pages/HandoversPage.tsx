@@ -25,7 +25,7 @@ interface HandoverStats {
   overdue: number;
 }
 
-const HandoversPage: React.FC = () => {
+const HandoversPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const [activeHandovers, setActiveHandovers] = useState<HandoverItem[]>([]);
   const [stats, setStats] = useState<HandoverStats | null>(null);
   const [loading, setLoading] = useState(true);

@@ -15,6 +15,8 @@ export interface NavItem {
   icon: ReactNode;
   /** Какая роль видит этот пункт: 'mor' — материально ответственные, 'admin' — администраторы */
   userRole?: UserNavType;
+  /** Пункт виден только администраторам (используется фильтрацией в Sidebar/TopBar) */
+  adminOnly?: boolean;
 }
 
 export interface NavSection {

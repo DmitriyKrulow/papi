@@ -26,7 +26,7 @@ interface EquipmentStandard {
   priority: number;
 }
 
-const RegulatoryPage: React.FC = () => {
+const RegulatoryPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const [activeTab, setActiveTab] = useState<'documents' | 'standards' | 'responsibilities'>('documents');
   const [documents, setDocuments] = useState<Doc[]>([]);
   const [standards, setStandards] = useState<EquipmentStandard[]>([]);

@@ -21,7 +21,7 @@ interface RfidStats {
   inactive_keys: number;
 }
 
-const RfidKeysPage: React.FC = () => {
+const RfidKeysPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const { confirm, confirmModal } = useConfirm();
   const [keys, setKeys] = useState<RfidKey[]>([]);
   const [stats, setStats] = useState<RfidStats | null>(null);

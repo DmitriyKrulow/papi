@@ -29,6 +29,14 @@ const Register = lazy(() => import('./pages/Register'));
 const PasswordReset = lazy(() => import('./pages/PasswordReset'));
 const Profile = lazy(() => import('./pages/Profile'));
 const AdminPanel = lazy(() => import('./pages/AdminPanel'));
+const UsersPage = lazy(() => import('./pages/UsersPage'));
+const EmployeesPage = lazy(() => import('./pages/EmployeesPage'));
+const PlacementsPage = lazy(() => import('./pages/PlacementsPage'));
+const PasswordRequestsPage = lazy(() => import('./pages/PasswordRequestsPage'));
+const AssetsDataPanel = lazy(() => import('./pages/AssetsDataPanel'));
+const HttpSettings = lazy(() => import('./pages/HttpSettings'));
+const RfidKeysPage = lazy(() => import('./pages/RfidKeysPage'));
+const HandoversPage = lazy(() => import('./pages/HandoversPage'));
 const InventoryMobile = lazy(() => import('./pages/InventoryMobile'));
 const InventoryAssetMobile = lazy(() => import('./pages/InventoryAssetMobile'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
@@ -262,6 +270,53 @@ function App() {
               <Route path="/admin" element={
                 <AdminRoute>
                   <AdminPanel />
+                </AdminRoute>
+              } />
+
+              {/* Разделы админ-панели (только админ) */}
+              <Route path="/users" element={
+                <AdminRoute>
+                  <UsersPage />
+                </AdminRoute>
+              } />
+              <Route path="/employees" element={
+                <AdminRoute>
+                  <EmployeesPage />
+                </AdminRoute>
+              } />
+              <Route path="/placements" element={
+                <AdminRoute>
+                  <PlacementsPage />
+                </AdminRoute>
+              } />
+              <Route path="/password-requests" element={
+                <AdminRoute>
+                  <PasswordRequestsPage />
+                </AdminRoute>
+              } />
+              <Route path="/inventory-prints" element={
+                <AdminRoute>
+                  <RoomInventoryPrint />
+                </AdminRoute>
+              } />
+              <Route path="/assets-data" element={
+                <AdminRoute>
+                  <AssetsDataPanel />
+                </AdminRoute>
+              } />
+              <Route path="/http-settings" element={
+                <AdminRoute>
+                  <HttpSettings />
+                </AdminRoute>
+              } />
+              <Route path="/rfid-keys" element={
+                <AdminRoute>
+                  <RfidKeysPage />
+                </AdminRoute>
+              } />
+              <Route path="/handovers" element={
+                <AdminRoute>
+                  <HandoversPage />
                 </AdminRoute>
               } />
               

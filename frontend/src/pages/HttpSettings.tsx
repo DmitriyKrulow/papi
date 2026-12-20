@@ -22,7 +22,7 @@ interface HttpStatus {
   error: string | null;
 }
 
-const HttpSettingsPage: React.FC = () => {
+const HttpSettingsPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<HttpSettings>({
     https_enabled: true,
