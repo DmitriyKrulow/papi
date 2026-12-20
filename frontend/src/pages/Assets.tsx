@@ -1427,7 +1427,23 @@ const handleEditClick = (asset: Asset) => {
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
         {/* Desktop Table (>=768px) */}
         <div className="hidden md:block overflow-x-auto">
-              <table className="w-full min-w-[1080px]">
+              <table className="w-full table-fixed min-w-[1360px]">
+                {/* Фиксированные ширины колонок, чтобы при смене набора строк (фильтрация/сортировка) столбцы не «прыгали» */}
+                <colgroup>
+                  <col className="w-[95px]" />
+                  <col className="w-[150px]" />
+                  <col className="w-[105px]" />
+                  <col className="w-[100px]" />
+                  <col className="w-[95px]" />
+                  <col className="w-[115px]" />
+                  <col className="w-[120px]" />
+                  <col className="w-[135px]" />
+                  <col className="w-[120px]" />
+                  <col className="w-[80px]" />
+                  <col className="w-[80px]" />
+                  <col className="w-[85px]" />
+                  <col className="w-[80px]" />
+                </colgroup>
                 <thead className="bg-gray-50 dark:bg-gray-700 border-b">
                   <tr>
                     <th className="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide border-r border-gray-100 dark:border-gray-600">
@@ -1494,10 +1510,10 @@ const handleEditClick = (asset: Asset) => {
                       <>
                       <tr key={asset.id} className="group hover:bg-gray-50 dark:hover:bg-gray-700 transition">
                         <td className="px-3 py-2.5 text-sm font-mono text-gray-900 dark:text-gray-100 border-r border-gray-50 dark:border-gray-700">
-                          <span className="block max-w-[130px] truncate" title={asset.inventory_number}>{asset.inventory_number}</span>
+                          <span className="block truncate" title={asset.inventory_number}>{asset.inventory_number}</span>
                         </td>
                         <td className="px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 font-medium border-r border-gray-50 dark:border-gray-700">
-                          <span className="block max-w-[180px] truncate" title={asset.name}>{asset.name}</span>
+                          <span className="block truncate" title={asset.name}>{asset.name}</span>
                         </td>
                         <td className="px-3 py-2.5 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap border-r border-gray-50 dark:border-gray-700">
                           {typeInfo.icon} {typeInfo.name}
@@ -1509,20 +1525,20 @@ const handleEditClick = (asset: Asset) => {
                           {getStatusBadge(asset.status)}
                         </td>
                         <td className="px-3 py-2.5 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-50 dark:border-gray-700">
-                          <span className="block max-w-[150px] truncate" title={asset.department_name || asset.department_code || '—'}>
+                          <span className="block truncate" title={asset.department_name || asset.department_code || '—'}>
                             {asset.department_name || asset.department_code || '—'}
                           </span>
                         </td>
                         <td className="px-3 py-2.5 text-sm text-gray-600 dark:text-gray-400 border-r border-gray-50 dark:border-gray-700">
-                          <span className="block max-w-[150px] truncate" title={asset.employee_name || '—'}>{asset.employee_name || '—'}</span>
+                          <span className="block truncate" title={asset.employee_name || '—'}>{asset.employee_name || '—'}</span>
                         </td>
                         <td className="px-3 py-2.5 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-50 dark:border-gray-700">
-                          <span className="block max-w-[170px] truncate" title={asset.location_address || asset.storage_address_name || '—'}>
+                          <span className="block truncate" title={asset.location_address || asset.storage_address_name || '—'}>
                             {asset.location_address || asset.storage_address_name || '—'}
                           </span>
                         </td>
                         <td className="px-3 py-2.5 text-sm text-gray-600 dark:text-gray-400">
-                          <span className="block max-w-[150px] truncate" title={asset.responsible_person || '—'}>{asset.responsible_person || '—'}</span>
+                          <span className="block truncate" title={asset.responsible_person || '—'}>{asset.responsible_person || '—'}</span>
                         </td>
                         <td className="px-3 py-2.5 text-center">
                           {activeInventory ? (
