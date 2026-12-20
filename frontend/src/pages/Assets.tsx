@@ -1427,62 +1427,62 @@ const handleEditClick = (asset: Asset) => {
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
         {/* Desktop Table (>=768px) */}
         <div className="hidden md:block overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full min-w-[1080px]">
                 <thead className="bg-gray-50 dark:bg-gray-700 border-b">
                   <tr>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-r border-gray-100 dark:border-gray-600">
+                    <th className="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide border-r border-gray-100 dark:border-gray-600">
                       <button onClick={() => handleSort('inventory_number')} className="flex items-center hover:text-gray-700 dark:hover:text-gray-300 transition">
-                        Инв. номер <SortIcon column="inventory_number" />
+                        Инв. № <SortIcon column="inventory_number" />
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-r border-gray-100 dark:border-gray-600">
+                    <th className="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide border-r border-gray-100 dark:border-gray-600">
                       <button onClick={() => handleSort('name')} className="flex items-center hover:text-gray-700 dark:hover:text-gray-300 transition">
                         Название <SortIcon column="name" />
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-r border-gray-100 dark:border-gray-600">
+                    <th className="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide border-r border-gray-100 dark:border-gray-600">
                       <button onClick={() => handleSort('asset_type')} className="flex items-center hover:text-gray-700 dark:hover:text-gray-300 transition">
                         Тип <SortIcon column="asset_type" />
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-r border-gray-100 dark:border-gray-600">
+                    <th className="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide border-r border-gray-100 dark:border-gray-600">
                       <button onClick={() => handleSort('current_value')} className="flex items-center hover:text-gray-700 dark:hover:text-gray-300 transition">
                         Стоимость <SortIcon column="current_value" />
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-r border-gray-100 dark:border-gray-600">
+                    <th className="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide border-r border-gray-100 dark:border-gray-600">
                       Статус
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-r border-gray-100 dark:border-gray-600">
+                    <th className="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide border-r border-gray-100 dark:border-gray-600">
                       <button onClick={() => handleSort('department_name')} className="flex items-center hover:text-gray-700 dark:hover:text-gray-300 transition">
                         Подразделение <SortIcon column="department_name" />
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-r border-gray-100 dark:border-gray-600">
+                    <th className="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide border-r border-gray-100 dark:border-gray-600">
                       <button onClick={() => handleSort('employee_name')} className="flex items-center hover:text-gray-700 dark:hover:text-gray-300 transition">
                         Сотрудник <SortIcon column="employee_name" />
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-r border-gray-100 dark:border-gray-600">
+                    <th className="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide border-r border-gray-100 dark:border-gray-600">
                       <button onClick={() => handleSort('location_address')} className="flex items-center hover:text-gray-700 dark:hover:text-gray-300 transition">
                         Местоположение <SortIcon column="location_address" />
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-r border-gray-100 dark:border-gray-600">
+                    <th className="px-3 py-2 text-left text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide border-r border-gray-100 dark:border-gray-600">
                       <button onClick={() => handleSort('responsible_person')} className="flex items-center hover:text-gray-700 dark:hover:text-gray-300 transition">
                         Ответственный <SortIcon column="responsible_person" />
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-r border-gray-100 dark:border-gray-600 w-28">
+                    <th className="px-3 py-2 text-center text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide border-r border-gray-100 dark:border-gray-600 w-24">
                       Проверка
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider border-r border-gray-100 dark:border-gray-600 w-28">
+                    <th className="px-3 py-2 text-center text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide border-r border-gray-100 dark:border-gray-600 w-24">
                       RFID
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider w-32">
+                    <th className="px-3 py-2 text-center text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide w-28">
                       Единицы
                     </th>
-                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider w-24 sticky right-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_1px_0_0_0_rgba(0,0,0,0.06)]">
+                    <th className="px-3 py-2 text-center text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide w-24 sticky right-0 z-10 bg-gray-50 dark:bg-gray-700 shadow-[inset_1px_0_0_0_rgba(0,0,0,0.06)]">
                       Действия
                     </th>
                   </tr>
@@ -1493,34 +1493,38 @@ const handleEditClick = (asset: Asset) => {
                     return (
                       <>
                       <tr key={asset.id} className="group hover:bg-gray-50 dark:hover:bg-gray-700 transition">
-                        <td className="px-4 py-3 text-sm font-mono text-gray-900 dark:text-gray-100 border-r border-gray-50 dark:border-gray-700">
-                          {asset.inventory_number}
+                        <td className="px-3 py-2.5 text-sm font-mono text-gray-900 dark:text-gray-100 border-r border-gray-50 dark:border-gray-700">
+                          <span className="block max-w-[130px] truncate" title={asset.inventory_number}>{asset.inventory_number}</span>
                         </td>
-                        <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100 font-medium border-r border-gray-50 dark:border-gray-700">
-                          {asset.name}
+                        <td className="px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 font-medium border-r border-gray-50 dark:border-gray-700">
+                          <span className="block max-w-[180px] truncate" title={asset.name}>{asset.name}</span>
                         </td>
-                        <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400 border-r border-gray-50 dark:border-gray-700">
+                        <td className="px-3 py-2.5 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap border-r border-gray-50 dark:border-gray-700">
                           {typeInfo.icon} {typeInfo.name}
                         </td>
-                        <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100 border-r border-gray-50 dark:border-gray-700">
+                        <td className="px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap border-r border-gray-50 dark:border-gray-700">
                           {formatMoney(asset.current_value)}
                         </td>
-                        <td className="px-4 py-3 border-r border-gray-50 dark:border-gray-700">
+                        <td className="px-3 py-2.5 border-r border-gray-50 dark:border-gray-700">
                           {getStatusBadge(asset.status)}
                         </td>
-                        <td className="px-4 py-3 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-50 dark:border-gray-700">
-                          {asset.department_name || asset.department_code || '—'}
+                        <td className="px-3 py-2.5 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-50 dark:border-gray-700">
+                          <span className="block max-w-[150px] truncate" title={asset.department_name || asset.department_code || '—'}>
+                            {asset.department_name || asset.department_code || '—'}
+                          </span>
                         </td>
-                        <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400 border-r border-gray-50 dark:border-gray-700">
-                          {asset.employee_name || '—'}
+                        <td className="px-3 py-2.5 text-sm text-gray-600 dark:text-gray-400 border-r border-gray-50 dark:border-gray-700">
+                          <span className="block max-w-[150px] truncate" title={asset.employee_name || '—'}>{asset.employee_name || '—'}</span>
                         </td>
-                        <td className="px-4 py-3 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-50 dark:border-gray-700">
-                          {asset.location_address || asset.storage_address_name || '—'}
+                        <td className="px-3 py-2.5 text-sm text-gray-700 dark:text-gray-300 border-r border-gray-50 dark:border-gray-700">
+                          <span className="block max-w-[170px] truncate" title={asset.location_address || asset.storage_address_name || '—'}>
+                            {asset.location_address || asset.storage_address_name || '—'}
+                          </span>
                         </td>
-                        <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">
-                          {asset.responsible_person || '—'}
+                        <td className="px-3 py-2.5 text-sm text-gray-600 dark:text-gray-400">
+                          <span className="block max-w-[150px] truncate" title={asset.responsible_person || '—'}>{asset.responsible_person || '—'}</span>
                         </td>
-                        <td className="px-4 py-3 text-center">
+                        <td className="px-3 py-2.5 text-center">
                           {activeInventory ? (
                             <div className="flex flex-col items-center gap-0.5">
                               <Loader2 className="w-4 h-4 text-blue-500 animate-spin" />
@@ -1547,7 +1551,7 @@ const handleEditClick = (asset: Asset) => {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-center border-r border-gray-50 dark:border-gray-700">
+                        <td className="px-3 py-2.5 text-center border-r border-gray-50 dark:border-gray-700">
                           {asset.rfid_tag ? (
                             <div className="flex flex-col items-center gap-0.5">
                               <CheckCircle2 className="w-4 h-4 text-green-500" />
@@ -1560,7 +1564,7 @@ const handleEditClick = (asset: Asset) => {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-center">
+                        <td className="px-3 py-2.5 text-center">
                           {asset.quantity && asset.quantity > 1 ? (
                             <div className="flex flex-col items-center gap-1">
                               <button
@@ -1586,7 +1590,7 @@ const handleEditClick = (asset: Asset) => {
                             <span className="text-xs text-gray-400">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-center sticky right-0 bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700 shadow-[inset_1px_0_0_0_rgba(0,0,0,0.06)]">
+                        <td className="px-3 py-2.5 text-center sticky right-0 bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700 shadow-[inset_1px_0_0_0_rgba(0,0,0,0.06)]">
                           <div className="flex items-center justify-center gap-1">
                             <button
                               onClick={() => { setCurrentAsset(asset); setIsDetailsModalOpen(true); }}
@@ -1618,7 +1622,7 @@ const handleEditClick = (asset: Asset) => {
                       {/* Раскрывающаяся строка с деталями единиц актива */}
                       {expandedRows.has(asset.id) && (
                         <tr className="bg-blue-50 dark:bg-gray-750">
-                          <td colSpan={12} className="px-4 py-3">
+                          <td colSpan={13} className="px-4 py-3">
                             <div className="ml-8 space-y-2">
                               {loadingUnits[asset.id] ? (
                                 <div className="text-sm text-gray-500 dark:text-gray-400">Загрузка единиц...</div>
