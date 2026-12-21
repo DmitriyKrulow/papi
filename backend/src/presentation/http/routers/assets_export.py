@@ -1,8 +1,7 @@
 # backend/src/presentation/http/routers/assets_export.py
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import text
+from sqlalchemy.orm import Session
 from datetime import datetime
 from io import BytesIO
 from openpyxl import Workbook
@@ -11,6 +10,8 @@ from openpyxl.utils import get_column_letter
 
 from src.infrastructure.db.init_db import get_db
 from src.infrastructure.db.models.asset import Asset
+from src.infrastructure.db.models.user import User
+from src.presentation.http.dependencies.auth import get_current_user
 
 router = APIRouter(prefix="/api/export", tags=["assets-export"])
 
@@ -55,59 +56,42 @@ async def export_assets_excel(
     empty_model: bool = False,
     empty_purchase_date: bool = False,
     empty_warranty_expiry: bool = False,
+    sort_by: str | None = Query(None, pattern="^(inventory_number|name|status|current_value|department_name|responsible_person|location_address|employee_name|asset_type)$"),
+    sort_dir: str | None = Query(None, pattern="^(asc|desc)$"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Экспорт активов в Excel файл (.xlsx) с учётом фильтров"""
     try:
-        query = db.query(Asset).options(joinedload(Asset.asset_type_config))
+        # Используем ту же сборку запроса, что и список активов,
+        # чтобы выгружалось ровно то, что отображается после фильтров.
+        from src.presentation.http.routers.assets import (
+            apply_assets_sorting,
+            build_assets_query,
+        )
 
-        if not include_hidden:
-            query = query.filter(Asset.is_active == True)
-
-        if status:
-            query = query.filter(Asset.status == status)
-        if search:
-            search_pattern = f"%{search}%"
-            query = query.filter(
-                (Asset.name.ilike(search_pattern)) |
-                (Asset.inventory_number.ilike(search_pattern)) |
-                (Asset.responsible_person.ilike(search_pattern))
-            )
-        if room_id:
-            from src.presentation.http.routers.assets import apply_room_filter
-            query = apply_room_filter(query, db, room_id)
-        if location:
-            query = query.filter(Asset.location_address.ilike(f"%{location}%"))
-        if department:
-            query = query.filter(Asset.department_code.ilike(f"%{department}%"))
-        if responsible:
-            query = query.filter(Asset.responsible_person.ilike(f"%{responsible}%"))
-        if employee:
-            query = query.filter(Asset.responsible_person.ilike(f"%{employee}%"))
-        if asset_type:
-            query = query.filter(Asset.asset_type == asset_type)
-        if expired:
-            query = query.filter(
-                Asset.commissioning_date.isnot(None),
-                Asset.depreciation_years.isnot(None),
-                text(
-                    "CURRENT_DATE > commissioning_date + make_interval(years => depreciation_years)"
-                ),
-            )
-        if empty_department:
-            query = query.filter(Asset.department_code == None)
-        if empty_location:
-            query = query.filter(Asset.location_address == None)
-        if empty_responsible:
-            query = query.filter(Asset.responsible_person == None)
-        if empty_serial_number:
-            query = query.filter(Asset.serial_number == None)
-        if empty_model:
-            query = query.filter(Asset.model == None)
-        if empty_purchase_date:
-            query = query.filter(Asset.purchase_date == None)
-        if empty_warranty_expiry:
-            query = query.filter(Asset.warranty_expiry == None)
+        query = build_assets_query(
+            db,
+            current_user,
+            status=status,
+            asset_type=asset_type,
+            search=search,
+            location=location,
+            room_id=room_id,
+            department=department,
+            responsible=responsible,
+            employee=employee,
+            include_hidden=include_hidden,
+            expired=expired,
+            empty_department=empty_department,
+            empty_location=empty_location,
+            empty_responsible=empty_responsible,
+            empty_serial_number=empty_serial_number,
+            empty_model=empty_model,
+            empty_purchase_date=empty_purchase_date,
+            empty_warranty_expiry=empty_warranty_expiry,
+        )
+        query = apply_assets_sorting(query, sort_by, sort_dir)
 
         assets = query.all()
 

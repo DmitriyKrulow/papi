@@ -244,6 +244,170 @@ def asset_to_dict(asset, db: Optional[Session] = None):
 
 
 
+def build_assets_query(
+    db: Session,
+    current_user: User,
+    *,
+    status: Optional[str] = None,
+    asset_type: Optional[str] = None,
+    search: Optional[str] = None,
+    location: Optional[str] = None,
+    room_id: Optional[int] = None,
+    department: Optional[str] = None,
+    responsible: Optional[str] = None,
+    employee: Optional[str] = None,
+    storage_address: Optional[int] = None,
+    recursive_storage: bool = True,
+    include_hidden: bool = False,
+    expired: bool = False,
+    empty_department: bool = False,
+    empty_location: bool = False,
+    empty_responsible: bool = False,
+    empty_serial_number: bool = False,
+    empty_model: bool = False,
+    empty_purchase_date: bool = False,
+    empty_warranty_expiry: bool = False,
+):
+    """Собрать запрос активов с областью видимости и фильтрами.
+
+    Используется и списком активов, и экспортом в Excel, чтобы выгрузка
+    всегда содержала ровно те активы, которые пользователь видит на странице.
+    """
+    query = db.query(Asset).options(joinedload(Asset.asset_type_config))
+
+    # Область видимости: для не-админов — только своё имущество
+    query = apply_asset_scope(query, get_asset_scope(db, current_user))
+
+    if not include_hidden:
+        query = query.filter(Asset.is_active == True)
+
+    if status:
+        query = query.filter(Asset.status == status)
+
+    if asset_type:
+        query = query.filter(Asset.asset_type == asset_type)
+
+    if expired:
+        query = query.filter(
+            Asset.commissioning_date.isnot(None),
+            Asset.depreciation_years.isnot(None),
+            text(
+                "CURRENT_DATE > commissioning_date + make_interval(years => depreciation_years)"
+            ),
+        )
+
+    if search:
+        search_pattern = f"%{search}%"
+        query = query.filter(
+            (Asset.name.ilike(search_pattern)) |
+            (Asset.inventory_number.ilike(search_pattern)) |
+            (Asset.responsible_person.ilike(search_pattern))
+        )
+
+    if room_id:
+        query = apply_room_filter(query, db, room_id)
+
+    if location:
+        query = query.filter(Asset.location_address.ilike(f"%{location}%"))
+
+    if department:
+        query = query.filter(Asset.department_code.ilike(f"%{department}%"))
+
+    if responsible:
+        query = query.filter(Asset.responsible_person.ilike(f"%{responsible}%"))
+
+    if employee:
+        emp_match = db.query(Employee).filter(
+            (Employee.first_name.ilike(f"%{employee}%")) |
+            (Employee.last_name.ilike(f"%{employee}%"))
+        ).first()
+        if emp_match:
+            query = query.filter(
+                (Asset.responsible_person.ilike(f"%{emp_match.last_name}%")) |
+                (Asset.responsible_person.ilike(f"%{emp_match.first_name}%"))
+            )
+        else:
+            # Со страницы активов приходит полное ФИО сотрудника —
+            # ищем его напрямую в поле ответственного актива.
+            query = query.filter(Asset.responsible_person.ilike(f"%{employee}%"))
+
+    # Фильтр по адресу хранения (storage_address_id)
+    if storage_address:
+        # Если recursive=True, собираем все дочерние ID
+        if recursive_storage:
+            all_ids = [storage_address]
+            queue = [storage_address]
+            while queue:
+                current = queue.pop(0)
+                # Получаем children через StorageAddress model
+                from src.infrastructure.db.models.storage_address import StorageAddress
+                sa_children = db.query(StorageAddress).filter(
+                    StorageAddress.parent_id == current,
+                    StorageAddress.is_active == True,
+                ).all()
+                for child in sa_children:
+                    if child.id not in all_ids:
+                        all_ids.append(child.id)
+                        queue.append(child.id)
+            query = query.filter(Asset.storage_address_id.in_(all_ids))
+        else:
+            query = query.filter(Asset.storage_address_id == storage_address)
+
+    # Фильтры по пустым полям — ищем записи где поле IS NULL или пустая строка
+    if empty_department:
+        query = query.filter(
+            (Asset.department_code.is_(None)) | (Asset.department_code == '')
+        )
+
+    if empty_location:
+        query = query.filter(
+            (Asset.location_address.is_(None)) | (Asset.location_address == '')
+        )
+
+    if empty_responsible:
+        query = query.filter(
+            (Asset.responsible_person.is_(None)) | (Asset.responsible_person == '')
+        )
+
+    if empty_serial_number:
+        query = query.filter(
+            (Asset.serial_number.is_(None)) | (Asset.serial_number == '')
+        )
+
+    if empty_model:
+        query = query.filter(
+            (Asset.model.is_(None)) | (Asset.model == '')
+        )
+
+    if empty_purchase_date:
+        query = query.filter(Asset.purchase_date.is_(None))
+
+    if empty_warranty_expiry:
+        query = query.filter(Asset.warranty_expiry.is_(None))
+
+    return query
+
+
+def apply_assets_sorting(query, sort_by: Optional[str], sort_dir: Optional[str]):
+    """Применить сортировку списка активов (как в таблице на странице)."""
+    if not sort_by:
+        return query
+    reverse = sort_dir == "desc"
+    sort_field = getattr(Asset, sort_by, None)
+    if sort_field is not None:
+        if reverse:
+            query = query.order_by(sort_field.desc())
+        else:
+            query = query.order_by(sort_field.asc())
+    else:
+        # Fallback: сортировка по inventory_number
+        if reverse:
+            query = query.order_by(Asset.inventory_number.desc())
+        else:
+            query = query.order_by(Asset.inventory_number.asc())
+    return query
+
+
 @router.get("/")
 async def list_assets(
     skip: int = Query(0, ge=0),
@@ -279,143 +443,33 @@ async def list_assets(
     Не-администраторам видны только закреплённые за ними активы.
     """
     try:
-        query = db.query(Asset).options(joinedload(Asset.asset_type_config))
+        query = build_assets_query(
+            db,
+            current_user,
+            status=status,
+            asset_type=asset_type,
+            search=search,
+            location=location,
+            room_id=room_id,
+            department=department,
+            responsible=responsible,
+            employee=employee,
+            storage_address=storage_address,
+            recursive_storage=recursive_storage,
+            include_hidden=include_hidden,
+            expired=expired,
+            empty_department=empty_department,
+            empty_location=empty_location,
+            empty_responsible=empty_responsible,
+            empty_serial_number=empty_serial_number,
+            empty_model=empty_model,
+            empty_purchase_date=empty_purchase_date,
+            empty_warranty_expiry=empty_warranty_expiry,
+        )
 
-        # Область видимости: для не-админов — только своё имущество
-        query = apply_asset_scope(query, get_asset_scope(db, current_user))
-        
-        if not include_hidden:
-            query = query.filter(Asset.is_active == True)
-        
-        if status:
-            query = query.filter(Asset.status == status)
-        
-        if asset_type:
-            query = query.filter(Asset.asset_type == asset_type)
-        
-        if expired:
-            query = query.filter(
-                Asset.commissioning_date.isnot(None),
-                Asset.depreciation_years.isnot(None),
-                text(
-                    "CURRENT_DATE > commissioning_date + make_interval(years => depreciation_years)"
-                ),
-            )
-        
-        if search:
-            search_pattern = f"%{search}%"
-            query = query.filter(
-                (Asset.name.ilike(search_pattern)) | 
-                (Asset.inventory_number.ilike(search_pattern)) |
-                (Asset.responsible_person.ilike(search_pattern))
-            )
-        
-        if room_id:
-            query = apply_room_filter(query, db, room_id)
-
-        if location:
-            query = query.filter(Asset.location_address.ilike(f"%{location}%"))
-        
-        if department:
-            dept_match = db.query(Department.id).filter(
-                (Department.code.ilike(f"%{department}%")) | 
-                (Department.name.ilike(f"%{department}%")),
-                Department.is_active == True
-            ).first()
-            if dept_match:
-                query = query.filter(Asset.department_code == Department.code if False else Asset.department_code.ilike(f"%{department}%"))
-            else:
-                query = query.filter(Asset.department_code.ilike(f"%{department}%"))
-        
-        if responsible:
-            query = query.filter(Asset.responsible_person.ilike(f"%{responsible}%"))
-        
-        if employee:
-            emp_match = db.query(Employee).filter(
-                (Employee.first_name.ilike(f"%{employee}%")) |
-                (Employee.last_name.ilike(f"%{employee}%"))
-            ).first()
-            if emp_match:
-                query = query.filter(
-                    (Asset.responsible_person.ilike(f"%{emp_match.last_name}%")) |
-                    (Asset.responsible_person.ilike(f"%{emp_match.first_name}%"))
-                )
-            else:
-                query = query.filter(text("0=1"))
-        
-        # Фильтр по адресу хранения (storage_address_id)
-        if storage_address:
-            # Если recursive=True, собираем все дочерние ID
-            if recursive_storage:
-                all_ids = [storage_address]
-                queue = [storage_address]
-                while queue:
-                    current = queue.pop(0)
-                    children = db.query(Asset.storage_address_id).filter(
-                        Asset.__table__.c.parent_id == current  # type: ignore
-                    ).all()
-                    # Получаем children через StorageAddress model
-                    from src.infrastructure.db.models.storage_address import StorageAddress
-                    sa_children = db.query(StorageAddress).filter(
-                        StorageAddress.parent_id == current,
-                        StorageAddress.is_active == True,
-                    ).all()
-                    for child in sa_children:
-                        if child.id not in all_ids:
-                            all_ids.append(child.id)
-                            queue.append(child.id)
-                query = query.filter(Asset.storage_address_id.in_(all_ids))
-            else:
-                query = query.filter(Asset.storage_address_id == storage_address)
-        
-        # Фильтры по пустым полям — ищем записи где поле IS NULL или пустая строка
-        if empty_department:
-            query = query.filter(
-                (Asset.department_code.is_(None)) | (Asset.department_code == '')
-            )
-        
-        if empty_location:
-            query = query.filter(
-                (Asset.location_address.is_(None)) | (Asset.location_address == '')
-            )
-        
-        if empty_responsible:
-            query = query.filter(
-                (Asset.responsible_person.is_(None)) | (Asset.responsible_person == '')
-            )
-        
-        if empty_serial_number:
-            query = query.filter(
-                (Asset.serial_number.is_(None)) | (Asset.serial_number == '')
-            )
-        
-        if empty_model:
-            query = query.filter(
-                (Asset.model.is_(None)) | (Asset.model == '')
-            )
-        
-        if empty_purchase_date:
-            query = query.filter(Asset.purchase_date.is_(None))
-        
-        if empty_warranty_expiry:
-            query = query.filter(Asset.warranty_expiry.is_(None))
-        
         # Сортировка на сервере
-        if sort_by:
-            reverse = sort_dir == "desc"
-            sort_field = getattr(Asset, sort_by, None)
-            if sort_field is not None:
-                if reverse:
-                    query = query.order_by(sort_field.desc())
-                else:
-                    query = query.order_by(sort_field.asc())
-            else:
-                # Fallback: сортировка по inventory_number
-                if reverse:
-                    query = query.order_by(Asset.inventory_number.desc())
-                else:
-                    query = query.order_by(Asset.inventory_number.asc())
-        
+        query = apply_assets_sorting(query, sort_by, sort_dir)
+
         total = query.count()
         assets = query.offset(skip).limit(limit).all()
         

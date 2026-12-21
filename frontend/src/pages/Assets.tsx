@@ -561,6 +561,7 @@ const canManageAssets = isAdmin || isResponsible;
       if (filterRoomId) params.set('room_id', String(filterRoomId));
       if (filterLocation) params.set('location', filterLocation);
       if (filterEmployee) params.set('employee', filterEmployee);
+      if (filterResponsible) params.set('responsible', filterResponsible);
       params.set('include_hidden', showHidden ? 'true' : 'false');
       if (emptyDepartment) params.set('empty_department', 'true');
       if (emptyLocation) params.set('empty_location', 'true');
@@ -569,6 +570,10 @@ const canManageAssets = isAdmin || isResponsible;
       if (emptyModel) params.set('empty_model', 'true');
       if (emptyPurchaseDate) params.set('empty_purchase_date', 'true');
       if (emptyWarrantyExpiry) params.set('empty_warranty_expiry', 'true');
+      if (sortConfig.column && sortConfig.direction) {
+        params.set('sort_by', sortConfig.column);
+        params.set('sort_dir', sortConfig.direction);
+      }
 
       const response = await fetch(`/api/export/assets?${params}`, {
         headers: { 'Authorization': token ? `Bearer ${token}` : '' },
