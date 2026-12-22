@@ -1432,12 +1432,12 @@ const handleEditClick = (asset: Asset) => {
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
         {/* Desktop Table (>=768px) */}
         <div className="hidden md:block overflow-x-auto">
-              <table className="w-full table-fixed min-w-[1360px]">
+              <table className="w-full table-fixed min-w-[1395px]">
                 {/* Фиксированные ширины колонок, чтобы при смене набора строк (фильтрация/сортировка) столбцы не «прыгали» */}
                 <colgroup>
                   <col className="w-[95px]" />
                   <col className="w-[150px]" />
-                  <col className="w-[105px]" />
+                  <col className="w-[140px]" />
                   <col className="w-[100px]" />
                   <col className="w-[95px]" />
                   <col className="w-[115px]" />
@@ -1520,8 +1520,10 @@ const handleEditClick = (asset: Asset) => {
                         <td className="px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 font-medium border-r border-gray-50 dark:border-gray-700">
                           <span className="block truncate" title={asset.name}>{asset.name}</span>
                         </td>
-                        <td className="px-3 py-2.5 text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap border-r border-gray-50 dark:border-gray-700">
-                          {typeInfo.icon} {typeInfo.name}
+                        <td className="px-3 py-2.5 text-sm text-gray-600 dark:text-gray-400 border-r border-gray-50 dark:border-gray-700">
+                          <span className="block truncate" title={`${typeInfo.icon} ${typeInfo.name}`}>
+                            {typeInfo.icon} {typeInfo.name}
+                          </span>
                         </td>
                         <td className="px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap border-r border-gray-50 dark:border-gray-700">
                           {formatMoney(asset.current_value)}
@@ -1741,7 +1743,7 @@ const handleEditClick = (asset: Asset) => {
                       {getStatusBadge(asset.status)}
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="text-gray-600 dark:text-gray-400">
+                      <div className="text-gray-600 dark:text-gray-400 truncate min-w-0" title={`${typeInfo.icon} ${typeInfo.name}`}>
                         {typeInfo.icon} {typeInfo.name}
                       </div>
                       <div className="text-gray-900 dark:text-gray-100 font-medium">
