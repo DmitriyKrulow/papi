@@ -405,6 +405,7 @@ export const AssetTypeNames: Record<string, { label: string; icon: string; color
   air_conditioner: { label: 'Кондиционер', icon: '❄️', color: 'cyan' },
   blinds: { label: 'Жалюзи или полузанавески', icon: '🪟', color: 'amber' },
   safe: { label: 'Сейф (для документов строгой учёты, бланков)', icon: '🔐', color: 'amber' },
+  stamps: { label: 'Штампы печати', icon: '🔖', color: 'gray' },
   office_cabinet: { label: 'Шкаф канцелярский (деревянный)', icon: '🗄️', color: 'amber' },
   coat_rack: { label: 'Вешалка напольная / гардеробная стойка', icon: '🧥', color: 'amber' },
   reception_table: { label: 'Стол для приёма граждан (стойка приёма)', icon: '🪑', color: 'amber' },

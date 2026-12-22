@@ -72,6 +72,8 @@ DEFAULT_PHOTO_CATEGORIES_BY_TYPE = {
     "communication": ["general_view", "inventory_number", "condition", "malfunction", "placement"],
     # СИЗ
     "ppe": ["general_view", "inventory_number"],
+    # Штампы печати
+    "stamps": ["general_view", "inventory_number", "condition"],
     # Прочее
     "other": ["general_view", "inventory_number", "condition"],
 }
@@ -1138,6 +1140,16 @@ def seed_asset_types(db):
             "default_depreciation_years": 20,
             "default_maintenance_type": "inspection",
             "maintenance_interval_months": 24,
+        },
+        {
+            "code": "stamps",
+            "name": "Штампы печати",
+            "icon": "🔖",
+            "category": "office",
+            "description": "Штампы печати организаций и подразделений",
+            "default_depreciation_years": 3,
+            "default_maintenance_type": "inspection",
+            "maintenance_interval_months": 12,
         },
         {
             "code": "office_cabinet",
