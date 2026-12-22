@@ -351,7 +351,6 @@ export const AssetTypeNames: Record<string, { label: string; icon: string; color
   mono_copier: { label: 'Монохромный копировально-множительный аппарат', icon: '🖨️', color: 'blue' },
   mono_mfp: { label: 'Многофункциональное устройство (интегрированный офисный аппарат)/монохромное печатающее устройство (монохромный принтер)', icon: '🖨️', color: 'blue' },
   color_printer: { label: 'Полноцветное печатающее устройство (цветной) принтер', icon: '🖨️', color: 'blue' },
-  passport_printer: { label: 'Специальный принтер для печати на плотной бумаге и (или) многостраничных документах (паспортер)', icon: '🖨️', color: 'blue' },
   matrix_printer: { label: 'Специальный (матричный) принтер', icon: '🖨️', color: 'blue' },
   ups: { label: 'Источник бесперебойного питания', icon: '🔋', color: 'green' },
   paper_shredder: { label: 'Бумагоуничтожающая машина', icon: '🗑️', color: 'gray' },

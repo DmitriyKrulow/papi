@@ -153,6 +153,8 @@ DEPRECATED_TYPE_CODES = {
     "chair_or_bench": "chairs",
     # «Сервер» — дубль «Серверное оборудование»
     "server": "it_network",
+    # «Паспортер» — дубль «Специальный (матричный) принтер»
+    "passport_printer": "matrix_printer",
 }
 
 
@@ -593,16 +595,6 @@ def seed_asset_types(db):
             "icon": "🖨️",
             "category": "equipment",
             "description": "Цветные печатающие устройства",
-            "default_depreciation_years": 5,
-            "default_maintenance_type": "toner_replacement",
-            "maintenance_interval_months": 6,
-        },
-        {
-            "code": "passport_printer",
-            "name": "Специальный принтер для печати на плотной бумаге и (или) многостраничных документах (паспортер)",
-            "icon": "🖨️",
-            "category": "equipment",
-            "description": "Специальные принтеры для печати на плотной бумаге и многостраничных документах (паспортеры)",
             "default_depreciation_years": 5,
             "default_maintenance_type": "toner_replacement",
             "maintenance_interval_months": 6,
