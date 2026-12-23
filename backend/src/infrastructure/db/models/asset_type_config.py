@@ -753,10 +753,10 @@ def seed_asset_types(db):
         },
         {
             "code": "certified_storage",
-            "name": "Сертифицированное средство хранения информации",
+            "name": "Внешние запоминающие устройства",
             "icon": "💾",
             "category": "digital",
-            "description": "Сертифицированные средства хранения информации",
+            "description": "Внешние запоминающие устройства",
             "default_depreciation_years": 5,
             "default_maintenance_type": "inspection",
             "maintenance_interval_months": 12,

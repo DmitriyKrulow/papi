@@ -366,7 +366,7 @@ export const AssetTypeNames: Record<string, { label: string; icon: string; color
   document_reader: { label: 'Считыватель документов', icon: '🪪', color: 'red' },
   electronic_fingerprint_tech: { label: 'Техника для электронной дактилоскопии', icon: '🖐️', color: 'red' },
   signature_tablet: { label: 'Планшетное устройство ввода электронной подписи (графический планшет)', icon: '✍️', color: 'orange' },
-  certified_storage: { label: 'Сертифицированное средство хранения информации', icon: '💾', color: 'orange' },
+  certified_storage: { label: 'Внешние запоминающие устройства', icon: '💾', color: 'orange' },
   document_verifier: { label: 'Устройство для проверки документов', icon: '🔍', color: 'red' },
   photo_cutter: { label: 'Штамп для вырубки фотографий', icon: '📷', color: 'gray' },
   metal_detector_frame: { label: 'Стационарный рамочный металлодетектор', icon: '🚪', color: 'red' },
