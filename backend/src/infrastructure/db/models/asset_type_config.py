@@ -72,6 +72,8 @@ DEFAULT_PHOTO_CATEGORIES_BY_TYPE = {
     "communication": ["general_view", "inventory_number", "condition", "malfunction", "placement"],
     # СИЗ
     "ppe": ["general_view", "inventory_number"],
+    # Противогазы
+    "gas_mask": ["general_view", "inventory_number", "condition"],
     # Штампы печати
     "stamps": ["general_view", "inventory_number", "condition"],
     # Прочее
@@ -410,6 +412,16 @@ def seed_asset_types(db):
             "default_depreciation_years": 1,
             "default_maintenance_type": "inspection",
             "maintenance_interval_months": 0,
+        },
+        {
+            "code": "gas_mask",
+            "name": "Противогаз",
+            "icon": "🥽",
+            "category": "safety",
+            "description": "Противогазы и средства защиты органов дыхания",
+            "default_depreciation_years": 5,
+            "default_maintenance_type": "inspection",
+            "maintenance_interval_months": 12,
         },
         {
             "code": "ops_communication_station",

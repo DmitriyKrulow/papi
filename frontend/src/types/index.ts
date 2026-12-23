@@ -412,6 +412,7 @@ export const AssetTypeNames: Record<string, { label: string; icon: string; color
   projection_equipment: { label: 'Проекционное оборудование (панель/проектор для совещаний)', icon: '📽️', color: 'blue' },
   turnstile: { label: 'Турникет/ограждение зала обслуживания', icon: '🚧', color: 'red' },
   ppe: { label: 'СИЗ и спецодежда', icon: '🦺', color: 'yellow' },
+  gas_mask: { label: 'Противогаз', icon: '🥽', color: 'yellow' },
   other: { label: 'Прочее', icon: '📋', color: 'gray' },
 };
 
