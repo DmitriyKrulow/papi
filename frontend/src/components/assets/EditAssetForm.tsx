@@ -1,6 +1,7 @@
 ﻿// frontend/src/components/assets/EditAssetForm.tsx
 import React, { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
+import { Search, X, ChevronDown } from 'lucide-react';
 import type { Asset, AssetTypeConfig } from '../../types';
 import AssetTypeSearchSelect from './AssetTypeSearchSelect';
 
@@ -33,6 +34,8 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset: existingAs
   );
   const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
   const [selectedLocationType, setSelectedLocationType] = useState<string>(''); // 'room' или 'storage'
+  const [employeeSearchQuery, setEmployeeSearchQuery] = useState<string>('');
+  const [employeeDropdownOpen, setEmployeeDropdownOpen] = useState(false);
 
   // Закрытие dropdown при клике вне
   useEffect(() => {
@@ -40,6 +43,9 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset: existingAs
       const target = e.target as HTMLElement;
       if (!target.closest('.location-search-container')) {
         setLocationDropdownOpen(false);
+      }
+      if (!target.closest('.employee-search-container')) {
+        setEmployeeDropdownOpen(false);
       }
     };
     document.addEventListener('click', handleClickOutside);
@@ -131,12 +137,18 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset: existingAs
   const flattenEmployees = () => {
     try {
       const safeEmps = Array.isArray(employees) ? employees : [];
-      return safeEmps.map((emp: any) => ({
-        id: emp.id,
-        name: emp.full_name || `${emp.last_name || ''} ${emp.first_name || ''}`,
-        departmentName: emp.department_name || emp.department_code || '',
-        fullName: `${emp.full_name || emp.last_name || ''} ${emp.first_name || ''}${emp.department_name ? ` (${emp.department_name})` : ''}`,
-      }));
+      return safeEmps.map((emp: any) => {
+        const fullName = emp.full_name
+          || `${emp.last_name || ''} ${emp.first_name || ''} ${emp.middle_name || ''}`.trim();
+        return {
+          id: emp.id,
+          name: fullName,
+          lastName: emp.last_name || '',
+          position: emp.position || '',
+          departmentName: emp.department_name || emp.department_code || '',
+          fullName: `${fullName}${emp.department_name ? ` (${emp.department_name})` : ''}`,
+        };
+      });
     } catch (e) {
       console.error('flattenEmployees error:', e);
       return [];
@@ -145,6 +157,15 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset: existingAs
 
   const allRooms = flattenRooms(deptTree);
   const allEmployees = flattenEmployees();
+
+  // Если сотрудник уже выбран — показываем весь список, иначе фильтруем по введённому тексту (фамилии)
+  const employeeQuery = selectedEmployeeId ? '' : employeeSearchQuery.trim().toLowerCase();
+  const filteredEmployees = employeeQuery
+    ? allEmployees.filter(emp =>
+        (emp.lastName || '').toLowerCase().includes(employeeQuery) ||
+        emp.name.toLowerCase().includes(employeeQuery)
+      )
+    : allEmployees;
 
   // Фильтрация по поиску (кабинеты + склады)
   const filteredLocations = useMemo(() => [
@@ -280,9 +301,11 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset: existingAs
         }
       }
       if (existingAsset.responsible_person) {
+        const resp = existingAsset.responsible_person.trim();
         const matchedUser = safeResponsibleUsers.find((u: any) => {
-          const name = u.name || '';
-          return (existingAsset.responsible_person || '').includes(name) || name.includes((existingAsset.responsible_person || '').split(' ')[0]);
+          const name = (u.name || '').trim();
+          if (!name) return false;
+          return name === resp || resp.includes(name) || name.includes(resp);
         });
         if (matchedUser) {
           setSelectedResponsibleId(matchedUser.id);
@@ -291,13 +314,14 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset: existingAs
       setResponsibleOptions(safeResponsibleUsers.map((u: any) => ({
         id: u.id,
         name: u.name,
-        fullName: u.full_name,
+        fullName: u.full_name || u.name,
       })));
       const empIdToUse = existingAsset.assigned_employee_id ?? existingAsset.employee_id;
       if (empIdToUse) {
         const matchedAssetEmp = safeEmps.find((emp: any) => emp.id === empIdToUse);
         if (matchedAssetEmp) {
           setSelectedEmployeeId(matchedAssetEmp.id);
+          setEmployeeSearchQuery(matchedAssetEmp.name || '');
         }
       }
       if (existingAsset.storage_address_id) {
@@ -1088,26 +1112,65 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset: existingAs
           )}
         </div>
 
-        <div>
+        <div className="relative employee-search-container">
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
             Сотрудник (получатель имущества)
           </label>
-          <select
-            value={selectedEmployeeId}
-            onChange={(e) => {
-              const empId = e.target.value ? Number(e.target.value) : null;
-              setSelectedEmployeeId(empId || '');
-            }}
-                            className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            disabled={loadingOptions || allEmployees.length === 0}
-          >
-            <option value="">Не выбран</option>
-            {allEmployees.map(emp => (
-              <option key={emp.id} value={emp.id}>
-                {emp.fullName}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <input
+              type="text"
+              value={employeeSearchQuery}
+              onChange={(e) => {
+                setEmployeeSearchQuery(e.target.value);
+                setEmployeeDropdownOpen(true);
+                // Новый поиск — сбрасываем ранее выбранного сотрудника
+                setSelectedEmployeeId('');
+              }}
+              onFocus={() => setEmployeeDropdownOpen(true)}
+              placeholder="Поиск по фамилии..."
+              className="w-full pl-9 pr-9 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              disabled={loadingOptions}
+            />
+            {selectedEmployeeId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedEmployeeId('');
+                  setEmployeeSearchQuery('');
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                title="Очистить"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+            <ChevronDown className={`absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none transition-transform ${employeeDropdownOpen ? 'rotate-180' : ''}`} />
+          </div>
+          {employeeDropdownOpen && (
+            <div className="absolute z-50 mt-1 w-full max-h-60 overflow-y-auto bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg">
+              {filteredEmployees.length === 0 ? (
+                <div className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
+                  {employeeSearchQuery ? 'Ничего не найдено' : 'Нет доступных сотрудников'}
+                </div>
+              ) : (
+                filteredEmployees.map(emp => (
+                  <button
+                    key={emp.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedEmployeeId(emp.id);
+                      setEmployeeSearchQuery(emp.name);
+                      setEmployeeDropdownOpen(false);
+                    }}
+                    className={`w-full px-4 py-2.5 text-left text-sm hover:bg-blue-50 dark:hover:bg-gray-700 transition ${selectedEmployeeId === emp.id ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 font-medium' : 'text-gray-900 dark:text-gray-100'}`}
+                  >
+                    <div className="truncate">{emp.fullName}</div>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
           {allEmployees.length === 0 && !loadingOptions && (
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Нет доступных сотрудников</p>
           )}

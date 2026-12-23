@@ -26,6 +26,7 @@ from src.core.services.audit_service import AuditService, AuditAction
 from src.core.services.asset_scope import (
     apply_asset_scope,
     asset_is_visible,
+    build_employee_full_name,
     get_asset_scope,
 )
 from src.shared.utils import get_frontend_url
@@ -123,7 +124,7 @@ def asset_to_dict(asset, db: Optional[Session] = None):
     if getattr(asset, 'employee_id', None) and db is not None:
         emp = db.query(Employee).filter(Employee.id == asset.employee_id).first()
         if emp:
-            assigned_employee_name = f"{emp.last_name} {emp.first_name}"
+            assigned_employee_name = build_employee_full_name(emp)
             # Получаем подразделение назначенного сотрудника
             if db is not None:
                 dept = db.query(Department).filter(Department.id == emp.department_id).first()

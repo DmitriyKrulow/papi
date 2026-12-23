@@ -117,12 +117,14 @@ async def export_assets_excel(
             '№',
             'Инв. номер',
             'Название',
+            'Описание',
             'Тип',
             'Статус',
             'Количество',
             'Стоимость',
             'Расположение',
             'Кому выдан',
+            'Серийный номер',
             'Дата постановки на учет',
             'Дата окончания полезного срока эксплуатации',
         ]
@@ -158,12 +160,14 @@ async def export_assets_excel(
                 idx,
                 getattr(asset, 'inventory_number', ''),
                 getattr(asset, 'name', ''),
+                getattr(asset, 'description', '') or '',
                 getattr(asset, 'asset_type', ''),
                 getattr(asset, 'status', ''),
                 getattr(asset, 'quantity', 1),
                 _format_money(getattr(asset, 'purchase_price', None)),
                 getattr(asset, 'location_address', '') or '',
                 employee_name,
+                getattr(asset, 'serial_number', '') or '',
                 _format_date(commissioning_date),
                 end_use_date,
             ]
@@ -175,12 +179,12 @@ async def export_assets_excel(
 
                 if col_idx == 1:
                     cell.alignment = Alignment(horizontal='center', vertical='center')
-                elif col_idx == 5:
+                elif col_idx == 6:
                     cell.alignment = Alignment(horizontal='center', vertical='center')
-                elif col_idx == 7:
+                elif col_idx == 8:
                     cell.number_format = '#,##0.00'
                     cell.alignment = money_alignment
-                elif col_idx in (10, 11):
+                elif col_idx in (12, 13):
                     cell.alignment = date_alignment
 
             row_num += 1
