@@ -1,6 +1,7 @@
 // frontend/src/pages/EmployeesPage.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import toast from 'react-hot-toast';
+import { Search, X } from 'lucide-react';
 import { useConfirm } from '../hooks/useConfirm';
 import type { Employee } from '../types';
 
@@ -51,6 +52,7 @@ interface EmployeeFormData {
   last_name: string;
   middle_name: string;
   department_id: number;
+  room_id: number | null;
   user_id: number | null;
   position: string;
   phone: string;
@@ -58,6 +60,11 @@ interface EmployeeFormData {
   employee_number: string;
   max_user_id: string;
 }
+
+const EMPTY_EMP_FORM: EmployeeFormData = {
+  first_name: '', last_name: '', middle_name: '', department_id: 0, room_id: null,
+  user_id: null, position: '', phone: '', email: '', employee_number: '', max_user_id: ''
+};
 
 const EmployeesPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const { confirm, confirmModal } = useConfirm();
@@ -72,9 +79,10 @@ const EmployeesPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
   const [empDeptFilter, setEmpDeptFilter] = useState('');
   const [showEmpForm, setShowEmpForm] = useState(false);
   const [editingEmp, setEditingEmp] = useState<Employee | null>(null);
-  const [empFormData, setEmpFormData] = useState<EmployeeFormData>({
-    first_name: '', last_name: '', middle_name: '', department_id: 0, user_id: null, position: '', phone: '', email: '', employee_number: '', max_user_id: ''
-  });
+  const [empFormData, setEmpFormData] = useState<EmployeeFormData>(EMPTY_EMP_FORM);
+  // Поиск и раскрытие списка помещений для поля «Кабинет»
+  const [roomSearch, setRoomSearch] = useState('');
+  const [roomDropdownOpen, setRoomDropdownOpen] = useState(false);
 
   // Users state (для привязки сотрудника к учётной записи)
   const [users, setUsers] = useState<User[]>([]);
@@ -181,6 +189,42 @@ const EmployeesPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
     fetchEmpOptions();
   }, []);
 
+  // Закрытие списка помещений при клике вне поля
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest('.room-search-container')) {
+        setRoomDropdownOpen(false);
+      }
+    };
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
+  }, []);
+
+  // Плоский список помещений с подразделениями (для поля «Кабинет» с поиском)
+  const allRooms = useMemo(() => {
+    const rooms: Array<{ id: number; name: string; fullName: string; departmentName: string }> = [];
+    (deptTree || []).forEach(dept => {
+      (dept.rooms || []).forEach(room => {
+        let loc = room.name || '';
+        if (room.floor) loc += ` - ${room.floor}`;
+        if (room.building) loc += ` (${room.building})`;
+        rooms.push({
+          id: room.id,
+          name: room.name || '',
+          fullName: `${dept.name} - ${loc}`,
+          departmentName: dept.name || '',
+        });
+      });
+    });
+    return rooms;
+  }, [deptTree]);
+
+  const selectedRoom = allRooms.find(r => r.id === empFormData.room_id) || null;
+  const filteredRooms = roomSearch.trim()
+    ? allRooms.filter(r => r.fullName.toLowerCase().includes(roomSearch.trim().toLowerCase()))
+    : allRooms;
+
   // Employee handlers
   const handleCreateEmployee = async () => {
     if (!empFormData.first_name || !empFormData.last_name || !empFormData.department_id || empFormData.department_id === 0) {
@@ -194,6 +238,7 @@ const EmployeesPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
         last_name: empFormData.last_name,
         middle_name: empFormData.middle_name || undefined,
         department_id: empFormData.department_id,
+        room_id: empFormData.room_id || undefined,
         position: empFormData.position || undefined,
         phone: empFormData.phone || undefined,
         email: empFormData.email || undefined,
@@ -211,7 +256,7 @@ const EmployeesPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
       if (response.ok) {
         toast.success('Сотрудник создан');
         setShowEmpForm(false);
-        setEmpFormData({ first_name: '', last_name: '', middle_name: '', department_id: 0, user_id: null, position: '', phone: '', email: '', employee_number: '', max_user_id: '' });
+        setEmpFormData(EMPTY_EMP_FORM);
         fetchEmployees();
       } else {
         const data = await response.json();
@@ -239,6 +284,8 @@ const EmployeesPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
       if (empFormData.department_id && empFormData.department_id !== 0) {
         body.department_id = empFormData.department_id;
       }
+      // Кабинет отправляем всегда, чтобы можно было очистить значение
+      body.room_id = empFormData.room_id || null;
       if (empFormData.user_id) {
         body.user_id = empFormData.user_id;
       }
@@ -295,7 +342,7 @@ const EmployeesPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
 
       <div className="flex justify-end items-center mb-4">
         <button
-          onClick={() => { setShowEmpForm(true); setEditingEmp(null); setEmpFormData({ first_name: '', last_name: '', middle_name: '', department_id: 0, user_id: null, position: '', phone: '', email: '', employee_number: '', max_user_id: '' }); }}
+          onClick={() => { setShowEmpForm(true); setEditingEmp(null); setEmpFormData(EMPTY_EMP_FORM); setRoomSearch(''); setRoomDropdownOpen(false); }}
           className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition text-sm"
         >
           ➕ Добавить сотрудника
@@ -313,6 +360,58 @@ const EmployeesPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
               <option value={0}>Выберите подразделение</option>
               {deptTree.map(d => <option key={d.id} value={d.id}>{d.name} ({d.code})</option>)}
             </select>
+            <div className="relative room-search-container">
+              <div className="relative">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+                <input
+                  type="text"
+                  value={roomDropdownOpen ? roomSearch : (selectedRoom?.fullName || '')}
+                  onChange={(e) => {
+                    setRoomSearch(e.target.value);
+                    setRoomDropdownOpen(true);
+                    // Ручной ввод — сбрасываем выбранный кабинет
+                    setEmpFormData(prev => ({ ...prev, room_id: null }));
+                  }}
+                  onFocus={() => { setRoomSearch(''); setRoomDropdownOpen(true); }}
+                  placeholder="Кабинет (поиск по помещению)"
+                  className="w-full pl-8 pr-8 py-2 border border-gray-300 dark:border-gray-600 rounded text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                />
+                {selectedRoom && !roomDropdownOpen && (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setEmpFormData(prev => ({ ...prev, room_id: null })); setRoomSearch(''); }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                    title="Очистить"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              {roomDropdownOpen && (
+                <div className="absolute z-50 mt-1 w-full max-h-60 overflow-y-auto bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded shadow-lg">
+                  {filteredRooms.length === 0 ? (
+                    <div className="px-3 py-3 text-sm text-gray-500 dark:text-gray-400">
+                      {roomSearch ? 'Ничего не найдено' : 'Нет доступных помещений'}
+                    </div>
+                  ) : (
+                    filteredRooms.map(room => (
+                      <button
+                        key={room.id}
+                        type="button"
+                        onClick={() => {
+                          setEmpFormData(prev => ({ ...prev, room_id: room.id }));
+                          setRoomSearch('');
+                          setRoomDropdownOpen(false);
+                        }}
+                        className={`w-full px-3 py-2 text-left text-sm hover:bg-blue-50 dark:hover:bg-gray-700 transition ${empFormData.room_id === room.id ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 font-medium' : 'text-gray-900 dark:text-gray-100'}`}
+                      >
+                        <div className="truncate">{room.fullName}</div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
             <select value={empFormData.user_id ?? ''} onChange={(e) => setEmpFormData({...empFormData, user_id: e.target.value ? Number(e.target.value) : null})} className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100">
               <option value="">Пользователь (необязательно)</option>
               {users.filter(u => u.is_active).map(u => <option key={u.id} value={u.id}>{u.full_name || u.username}</option>)}
@@ -325,7 +424,7 @@ const EmployeesPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
           </div>
           <div className="flex gap-2 mt-3">
             <button onClick={editingEmp ? handleUpdateEmployee : handleCreateEmployee} className="bg-brand-500 text-white px-4 py-1.5 rounded-card-sm text-sm hover:bg-brand-600 transition">{editingEmp ? 'Сохранить' : 'Создать'}</button>
-            <button onClick={() => { setShowEmpForm(false); setEditingEmp(null); }} className="bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 px-4 py-1.5 rounded text-sm hover:bg-gray-400 dark:hover:bg-gray-500 transition">Отмена</button>
+            <button onClick={() => { setShowEmpForm(false); setEditingEmp(null); setRoomSearch(''); setRoomDropdownOpen(false); }} className="bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 px-4 py-1.5 rounded text-sm hover:bg-gray-400 dark:hover:bg-gray-500 transition">Отмена</button>
           </div>
         </div>
       )}
@@ -358,6 +457,7 @@ const EmployeesPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
                 <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">ФИО</th>
                 <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Должность</th>
                 <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Подразделение</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Кабинет</th>
                 <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Телефон</th>
                 <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Email</th>
                 <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Действия</th>
@@ -365,17 +465,18 @@ const EmployeesPage: React.FC<{ inline?: boolean }> = ({ inline }) => {
             </thead>
             <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
               {employees.length === 0 ? (
-                <tr><td colSpan={6} className="px-4 py-4 text-center text-gray-500 dark:text-gray-400 text-sm">Нет сотрудников</td></tr>
+                <tr><td colSpan={7} className="px-4 py-4 text-center text-gray-500 dark:text-gray-400 text-sm">Нет сотрудников</td></tr>
               ) : (
                 employees.map((emp) => (
                   <tr key={emp.id} className="hover:bg-gray-50 dark:hover:bg-gray-750 transition">
                     <td className="px-4 py-2 text-sm text-gray-900 dark:text-gray-100">{emp.last_name} {emp.first_name}{emp.middle_name ? ` ${emp.middle_name}` : ''}</td>
                     <td className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400">{emp.position || '—'}</td>
                     <td className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400">{emp.department_name || emp.department_code || '—'}</td>
+                    <td className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400">{emp.room_name || '—'}</td>
                     <td className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400">{emp.phone || '—'}</td>
                     <td className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400">{emp.email || '—'}</td>
                     <td className="px-4 py-2 text-right text-sm">
-                      <button onClick={() => { setEditingEmp(emp); setEmpFormData({ first_name: emp.first_name, last_name: emp.last_name, middle_name: emp.middle_name || '', department_id: emp.department_id || 0, user_id: emp.user_id || null, position: emp.position || '', phone: emp.phone || '', email: emp.email || '', employee_number: emp.employee_number || '', max_user_id: emp.max_user_id || '' }); setShowEmpForm(true); }} className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 mr-3">✏️</button>
+                      <button onClick={() => { setEditingEmp(emp); setEmpFormData({ first_name: emp.first_name, last_name: emp.last_name, middle_name: emp.middle_name || '', department_id: emp.department_id || 0, room_id: emp.room_id ?? null, user_id: emp.user_id || null, position: emp.position || '', phone: emp.phone || '', email: emp.email || '', employee_number: emp.employee_number || '', max_user_id: emp.max_user_id || '' }); setRoomSearch(''); setRoomDropdownOpen(false); setShowEmpForm(true); }} className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 mr-3">✏️</button>
                       <button onClick={() => handleDeleteEmployee(emp.id)} className="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300">🗑️</button>
                     </td>
                   </tr>

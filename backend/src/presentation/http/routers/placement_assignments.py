@@ -123,6 +123,7 @@ async def get_available_employees(
 ):
     query = db.query(Employee).options(
         joinedload(Employee.department),
+        joinedload(Employee.room),
     ).outerjoin(
         User, Employee.user_id == User.id
     ).filter(
@@ -155,6 +156,8 @@ async def get_available_employees(
             "department_name": e.department.name if e.department else "",
             "department_code": e.department.code if e.department else "",
             "max_user_id": e.user.max_user_id if e.user else None,
+            "room_id": e.room_id,
+            "room_name": e.room.name if e.room else "",
         }
         for e in employees
     ]

@@ -145,6 +145,7 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset: existingAs
           name: fullName,
           lastName: emp.last_name || '',
           position: emp.position || '',
+          roomId: emp.room_id ?? null,
           departmentName: emp.department_name || emp.department_code || '',
           fullName: `${fullName}${emp.department_name ? ` (${emp.department_name})` : ''}`,
         };
@@ -166,6 +167,23 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset: existingAs
         emp.name.toLowerCase().includes(employeeQuery)
       )
     : allEmployees;
+
+  // Подставляет место размещения актива по кабинету выбранного сотрудника
+  const applyEmployeeLocation = (employeeId: number | '') => {
+    if (!employeeId) return;
+    const emp = allEmployees.find(e => e.id === employeeId);
+    if (!emp?.roomId) return;
+    const room = allRooms.find(r => r.roomId === emp.roomId);
+    if (!room) return;
+    setSelectedLocationType('room');
+    setSelectedRoomId(room.roomId);
+    setSelectedStorageAddressId('');
+    setValue('department_code', room.deptCode);
+    setValue('location_address', room.fullName);
+    setValue('storage_address_id', undefined);
+    setValue('storage_address_name', '');
+    setLocationSearchQuery(room.fullName);
+  };
 
   // Фильтрация по поиску (кабинеты + склады)
   const filteredLocations = useMemo(() => [
@@ -1161,6 +1179,7 @@ const EditAssetForm: React.FC<EditAssetFormProps> = ({ existingAsset: existingAs
                     onClick={() => {
                       setSelectedEmployeeId(emp.id);
                       setEmployeeSearchQuery(emp.name);
+                      applyEmployeeLocation(emp.id);
                       setEmployeeDropdownOpen(false);
                     }}
                     className={`w-full px-4 py-2.5 text-left text-sm hover:bg-blue-50 dark:hover:bg-gray-700 transition ${selectedEmployeeId === emp.id ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 font-medium' : 'text-gray-900 dark:text-gray-100'}`}

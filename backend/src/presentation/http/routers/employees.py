@@ -33,11 +33,27 @@ def safe_str(value: Optional[Any], default: str = "") -> str:
         return default
 
 
+def _room_full_name(room) -> Optional[str]:
+    """Полное название помещения в том же формате, что и location_address активов."""
+    if not room:
+        return None
+    loc = room.name or ''
+    if getattr(room, 'floor', None):
+        loc += f" - {room.floor}"
+    if getattr(room, 'building', None):
+        loc += f" ({room.building})"
+    dept = getattr(room, 'department', None)
+    return f"{dept.name} - {loc}" if dept and dept.name else loc
+
+
 def employee_to_dict(emp):
     dept = getattr(emp, 'department', None)
     dept_name = dept.name if dept else None
     dept_code = dept.code if dept else None
-    
+
+    room = getattr(emp, 'room', None)
+    room_name = room.name if room else None
+
     user = getattr(emp, 'user', None)
     user_id = user.id if user else None
     username = user.username if user else None
@@ -59,6 +75,9 @@ def employee_to_dict(emp):
         "department_id": getattr(emp, 'department_id', None),
         "department_name": dept_name,
         "department_code": dept_code,
+        "room_id": getattr(emp, 'room_id', None),
+        "room_name": safe_str(room_name),
+        "room_full_name": safe_str(_room_full_name(room)),
         "user_id": user_id,
         "username": username,
         "max_user_id": safe_str(max_user_id),
@@ -82,6 +101,7 @@ async def list_employees(
 ):
     query = db.query(Employee).options(
         selectinload(Employee.department),
+        selectinload(Employee.room),
         selectinload(Employee.user)
     )
     
@@ -119,6 +139,7 @@ async def get_employee_options(
 ):
     employees = db.query(Employee).options(
         selectinload(Employee.department),
+        selectinload(Employee.room),
         selectinload(Employee.user)
     ).filter(
         Employee.is_active == True
@@ -144,6 +165,7 @@ async def get_employee(
 ):
     emp = db.query(Employee).options(
         selectinload(Employee.department),
+        selectinload(Employee.room),
         selectinload(Employee.user)
     ).filter(Employee.id == employee_id).first()
     if not emp:
@@ -195,6 +217,7 @@ async def create_employee(
         first_name=data.get("first_name", ""),
         last_name=data.get("last_name", ""),
         middle_name=data.get("middle_name"),
+        room_id=data.get("room_id") or None,
         phone=data.get("phone"),
         email=data.get("email"),
         position=data.get("position"),
@@ -230,6 +253,7 @@ async def update_employee(
 ):
     emp = db.query(Employee).options(
         selectinload(Employee.department),
+        selectinload(Employee.room),
         selectinload(Employee.user)
     ).filter(Employee.id == employee_id).first()
     if not emp:
@@ -247,6 +271,8 @@ async def update_employee(
         emp.last_name = data["last_name"]
     if "middle_name" in data:
         emp.middle_name = data["middle_name"]
+    if "room_id" in data:
+        emp.room_id = data["room_id"] or None  # type: ignore[assignment]
     if "phone" in data:
         emp.phone = data["phone"]
     if "email" in data:

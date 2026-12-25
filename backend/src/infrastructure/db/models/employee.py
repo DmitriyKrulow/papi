@@ -23,6 +23,7 @@ class Employee(Base):
     id = Column(Integer, primary_key=True)
     department_id = Column(Integer, ForeignKey("departments.id"), nullable=False)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    room_id = Column(Integer, ForeignKey("rooms.id"), nullable=True, index=True)
 
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
@@ -52,6 +53,7 @@ class Employee(Base):
     )
 
     department = relationship("Department", back_populates="employees")
+    room = relationship("Room", foreign_keys="[Employee.room_id]")
     user = relationship(
         "User",
         foreign_keys="[Employee.user_id]",

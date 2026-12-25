@@ -249,6 +249,9 @@ export interface Employee {
   department_id?: number;
   department_name?: string;
   department_code?: string;
+  room_id?: number | null;
+  room_name?: string;
+  room_full_name?: string;
   user_id?: number;
   username?: string;
   max_user_id?: string;
