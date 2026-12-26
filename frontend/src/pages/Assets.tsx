@@ -988,22 +988,6 @@ const handleEditClick = (asset: Asset) => {
               inputClassName="w-full px-3 py-2 pr-8 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
               onChange={(code) => { setFilterAssetType(code); setCurrentPage(1); }}
             />
-            <label
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm cursor-pointer transition select-none ${
-                filterExpired
-                  ? 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700'
-                  : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-600'
-              }`}
-              title="Показать только активы с истёкшим сроком эксплуатации"
-            >
-              <input
-                type="checkbox"
-                checked={filterExpired}
-                onChange={(e) => { setFilterExpired(e.target.checked); setCurrentPage(1); }}
-                className="rounded"
-              />
-              Превысили срок эксплуатации
-            </label>
             <div className="relative">
               <div className="relative">
                 <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
@@ -1421,6 +1405,18 @@ const handleEditClick = (asset: Asset) => {
                     className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                   />
                   Без гарантии
+                </label>
+                <label
+                  className="inline-flex items-center gap-1.5 cursor-pointer text-sm text-gray-700 dark:text-gray-300"
+                  title="Показать только активы с истёкшим сроком эксплуатации"
+                >
+                  <input
+                    type="checkbox"
+                    checked={filterExpired}
+                    onChange={(e) => { setFilterExpired(e.target.checked); setCurrentPage(1); }}
+                    className={`rounded border-gray-300 focus:ring-blue-500 ${filterExpired ? 'text-amber-600' : 'text-blue-600'}`}
+                  />
+                  Превысили срок эксплуатации
                 </label>
               </div>
             </div>

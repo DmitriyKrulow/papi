@@ -5,7 +5,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import text, or_
+from sqlalchemy import text, func
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional, Any
@@ -34,16 +34,47 @@ from src.shared.utils import get_frontend_url
 router = APIRouter(prefix="/assets", tags=["assets"])
 
 
+def _room_location_variants(room) -> list[str]:
+    """Варианты location_address, которыми помещение встречается в активах.
+
+    Канонический формат — «Отдел - Название - Этаж (Корпус)» (см.
+    employees._room_full_name), поэтому название помещения стоит не в начале
+    строки, а в середине. Старые записи могли содержать только название,
+    «Название - Этаж (Корпус)» или «Название (Отдел)» — перечисляем и их.
+    """
+    name = (room.name or "").strip()
+    if not name:
+        return []
+
+    floor = (room.floor or "").strip()
+    building = (room.building or "").strip()
+
+    base = name
+    if floor:
+        base += f" - {floor}"
+    if building:
+        base += f" ({building})"
+
+    dept = (room.department.name or "").strip() if room.department else ""
+
+    variants = [base]
+    if dept:
+        variants.extend([f"{dept} - {base}", f"{name} ({dept})", name])
+    else:
+        variants.append(name)
+    return variants
+
+
 def apply_room_filter(query, db: Session, room_id: int):
     """Фильтрует активы по конкретному помещению.
 
     Основной ключ — прямая привязка Asset.room_id: она однозначна, поэтому
     помещения с одинаковым названием на разных этажах не смешиваются.
 
-    Формат location_address в базе разнобойный («Холл», «Холл (Отдел)»,
-    «Отдел - Холл - 2»), поэтому сравнивать его со строкой нельзя. Для
-    старых записей без room_id используется поиск по названию помещения
-    только в том случае, если к помещению вообще нет привязанных активов.
+    Для старых записей без room_id location_address сравнивается целиком со
+    всеми известными вариантами строки помещения (см. _room_location_variants):
+    подстрока здесь недопустима, иначе «Холл» с разных этажей дал бы один
+    и тот же результат.
     """
     from src.infrastructure.db.models.department import Room
 
@@ -55,23 +86,14 @@ def apply_room_filter(query, db: Session, room_id: int):
     if linked:
         return query.filter(Asset.room_id == room_id)
 
-    name = (room.name or "").strip()
-    if not name:
+    variants = _room_location_variants(room)
+    if not variants:
         return query.filter(text("0=1"))
 
-    # Резерв для данных без room_id: актив относится к помещению, если его
-    # location_address начинается с названия помещения и дальше идёт либо
-    # конец строки, либо разделитель (« (», « - », «,», «:»).
-    escaped = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return query.filter(
-        or_(
-            Asset.location_address.ilike(escaped, escape="\\"),
-            Asset.location_address.ilike(f"{escaped} -%", escape="\\"),
-            Asset.location_address.ilike(f"{escaped} (%", escape="\\"),
-            Asset.location_address.ilike(f"{escaped},%", escape="\\"),
-            Asset.location_address.ilike(f"{escaped}:%", escape="\\"),
-        )
-    )
+    # Сравниваем нормализованно: в старых записях встречаются лишний пробел
+    # в конце строки и другой регистр.
+    normalized = func.lower(func.btrim(Asset.location_address))
+    return query.filter(normalized.in_([v.lower() for v in variants]))
 
 
 def safe_decimal_to_float(value: Optional[Any], default: float = 0.0) -> float:
