@@ -328,9 +328,10 @@ def _refresh_schema_cache():
     После миграций нужно обновить __table__ у всех моделей.
     """
     try:
-        from sqlalchemy import MetaData, Table
-        from src.infrastructure.db.session import SessionLocal
+        from sqlalchemy import MetaData, Table, inspect
+        from src.infrastructure.db.session import SessionLocal, engine
         from src.infrastructure.db.models import Base
+        import gc
         
         db = SessionLocal()
         bind = db.get_bind()
@@ -346,6 +347,15 @@ def _refresh_schema_cache():
                 model_class.__table__ = meta.tables[tablename]
         
         db.close()
+        
+        # Инвалидируем кэш inspector
+        inspector = inspect(bind)
+        if hasattr(inspector, '_metadata'):
+            inspector._metadata.clear()
+        
+        # Собираем мусор чтобы удалить старые объекты
+        gc.collect()
+        
         print(f"  [schema] Refreshed schema for all models", flush=True)
     except Exception as e:
         import logging

@@ -20,8 +20,9 @@ for _env_path in _env_candidates:
         _env_loaded = True
         break
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import Pool
 
 DATABASE_URL_RAW = os.getenv("DATABASE_URL")
 if not DATABASE_URL_RAW:
@@ -52,5 +53,5 @@ else:
 
 print(f"[DB] Connected to PostgreSQL: {DATABASE_URL.split('@')[-1]}")
 
-engine = create_engine(DATABASE_URL)
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
