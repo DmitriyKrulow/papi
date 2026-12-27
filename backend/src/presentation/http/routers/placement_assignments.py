@@ -126,7 +126,7 @@ async def get_available_employees(
 ):
     query = db.query(Employee).options(
         joinedload(Employee.department),
-        joinedload(Employee.room),
+        joinedload(Employee.room).joinedload(Room.department),
         joinedload(Employee.user),
     ).filter(
         Employee.is_active == True
