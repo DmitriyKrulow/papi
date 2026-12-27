@@ -400,3 +400,22 @@ async def log_request(request: Request, call_next):
 
 
 register_routers()
+
+# Сброс кэша схемы SQLAlchemy после миграций — чтобы новые колонки подхватились
+def _refresh_schema_cache():
+    """Принудительно перечитываем схему таблиц из БД после миграций."""
+    try:
+        from sqlalchemy import inspect
+        from src.infrastructure.db.session import SessionLocal
+        from src.infrastructure.db.models import Base
+        db = SessionLocal()
+        bind = db.get_bind()
+        inspector = inspect(bind)
+        # Force re-inspect all tables to pick up new columns
+        for table_name in Base.metadata.tables.keys():
+            inspector.reflecttable(bind, None, include_columns=Base.metadata.tables[table_name].columns.keys())
+        db.close()
+    except Exception:
+        pass  # Не блокируем старт при ошибке
+
+_refresh_schema_cache()
