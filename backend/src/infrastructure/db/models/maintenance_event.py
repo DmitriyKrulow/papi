@@ -24,6 +24,7 @@ class MaintenanceEvent(Base):
     id = Column(Integer, primary_key=True)
     asset_id = Column(Integer, ForeignKey("assets.id"), nullable=False)
     event_type = Column(String(100), nullable=False)
+    status = Column(String(50), nullable=False, default="open")
     event_date = Column(Date, nullable=False)
     description = Column(Text, nullable=True)
     cost = Column(Numeric(15, 2), nullable=True)
@@ -37,6 +38,7 @@ class MaintenanceEvent(Base):
         Index("idx_maintenance_events_asset_id", "asset_id"),
         Index("idx_maintenance_events_event_type", "event_type"),
         Index("idx_maintenance_events_event_date", "event_date"),
+        Index("idx_maintenance_events_status", "status"),
     )
 
     asset = relationship("Asset", back_populates="maintenance_events")

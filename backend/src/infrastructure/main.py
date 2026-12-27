@@ -135,94 +135,6 @@ def health_check():
     }
 
 
-def register_routers():
-    from src.presentation.http.routers.assets import router as assets_router
-    from src.presentation.http.routers.assets_export import router as assets_export_router
-    from src.presentation.http.routers.assets_restore import router as assets_restore_router
-    from src.presentation.http.routers.users import router as users_router
-    from src.presentation.http.routers.auth import router as auth_router
-    from src.presentation.http.routers.repairs import router as repairs_router
-    from src.presentation.http.routers.documents import router as documents_router
-    from src.presentation.http.routers.asset_photos import router as asset_photos_router
-    from src.presentation.http.routers.reports import router as reports_router
-    from src.presentation.http.routers.admin import router as admin_router
-    from src.presentation.http.routers.inventory_import import router as inventory_import_router
-    from src.presentation.http.routers.asset_types import router as asset_types_router
-    from src.presentation.http.routers.maintenance_events import router as maintenance_events_router
-    from src.presentation.http.routers.placements import router as placements_router
-    from src.presentation.http.routers.employees import router as employees_router
-    from src.presentation.http.routers.placement_assignments import router as placement_assignments_router
-    from src.presentation.http.routers.asset_documents import router as asset_documents_router
-    from src.presentation.http.routers.inventory_checks import router as inventory_checks_router
-    from src.presentation.http.routers.marking import router as marking_router
-    from src.presentation.http.routers.password_reset import public_router as password_reset_public_router
-    from src.presentation.http.routers.password_reset import admin_router as password_reset_admin_router
-    from src.presentation.http.routers.notifications import router as notifications_router
-    from src.presentation.http.routers.notification_settings import router as notification_settings_router
-    from src.presentation.http.routers.system_settings import router as system_settings_router
-    from src.presentation.http.routers.audit import router as audit_router
-    from src.presentation.http.routers.data_export import router as data_export_router
-    from src.presentation.http.routers.rfid import router as rfid_router
-    from src.presentation.http.routers.rfid_keys import router as rfid_keys_router
-    from src.presentation.http.routers.rfid_1c import router as rfid_1c_router
-    from src.presentation.http.routers.handovers import router as handovers_router
-    from src.presentation.http.routers.storage_addresses import router as storage_addresses_router
-    from src.presentation.http.routers.analytics import router as analytics_router
-    from src.presentation.http.routers.disposal import router as disposal_router
-    from src.presentation.http.routers.inventory_schedule import router as inventory_schedule_router
-    from src.presentation.http.routers.reconciliation import router as reconciliation_router
-    from src.presentation.http.routers.regulatory_documents import router as regulatory_documents_router
-    from src.presentation.http.routers.transfer_acts import router as transfer_acts_router
-    from src.presentation.http.routers.asset_units import router as asset_units_router
-    from src.presentation.http.routers.asset_split import router as asset_split_router
-    from src.presentation.http.routers.admin_import import router as admin_import_router
-    from src.presentation.http.routers.norms import router as norms_router
-    from src.presentation.http.routers.email_verification import router as email_verification_router
-
-    app.include_router(admin_import_router, prefix="/api")
-    app.include_router(assets_router, prefix="/api")
-    app.include_router(assets_export_router)
-    app.include_router(assets_restore_router)
-    app.include_router(data_export_router)
-    app.include_router(users_router, prefix="/api")
-    app.include_router(auth_router, prefix="/api")
-    app.include_router(repairs_router, prefix="/api")
-    app.include_router(documents_router, prefix="/api")
-    app.include_router(asset_photos_router, prefix="/api")
-    app.include_router(reports_router, prefix="/api")
-    app.include_router(admin_router, prefix="/api")
-    app.include_router(inventory_import_router, prefix="/api")
-    app.include_router(asset_types_router, prefix="/api")
-    app.include_router(maintenance_events_router, prefix="/api")
-    app.include_router(placements_router, prefix="/api")
-    app.include_router(employees_router, prefix="/api")
-    app.include_router(placement_assignments_router, prefix="/api")
-    app.include_router(asset_documents_router, prefix="/api")
-    app.include_router(inventory_checks_router, prefix="/api")
-    app.include_router(marking_router, prefix="/api")
-    app.include_router(password_reset_public_router, prefix="/api")
-    app.include_router(password_reset_admin_router, prefix="/api")
-    app.include_router(notifications_router, prefix="/api")
-    app.include_router(notification_settings_router, prefix="/api")
-    app.include_router(system_settings_router, prefix="/api")
-    app.include_router(audit_router)
-    app.include_router(rfid_router)
-    app.include_router(rfid_keys_router)
-    app.include_router(rfid_1c_router)
-    app.include_router(handovers_router)
-    app.include_router(storage_addresses_router)
-    app.include_router(analytics_router)
-    app.include_router(disposal_router)
-    app.include_router(inventory_schedule_router)
-    app.include_router(reconciliation_router)
-    app.include_router(regulatory_documents_router)
-    app.include_router(transfer_acts_router, prefix="/api")
-    app.include_router(asset_units_router, prefix="/api")
-    app.include_router(asset_split_router, prefix="/api")
-    app.include_router(norms_router, prefix="/api")
-    app.include_router(email_verification_router, prefix="/api")
-
-
 def seed_notification_templates(db):
     """Создать шаблоны уведомлений по умолчанию"""
     from src.infrastructure.db.models.notification_template import NotificationTemplate
@@ -399,13 +311,11 @@ async def log_request(request: Request, call_next):
     return response
 
 
-# Сброс кэша схемы SQLAlchemy ДО регистрации роутеров — чтобы новые колонки подхватились
 def _refresh_schema_cache():
     """Принудительно перечитываем схему таблиц из БД после миграций."""
     try:
         from sqlalchemy import inspect, MetaData, Table
         from src.infrastructure.db.session import SessionLocal
-        from src.infrastructure.db.models import employee
         db = SessionLocal()
         bind = db.get_bind()
         
@@ -417,6 +327,7 @@ def _refresh_schema_cache():
         employees_table = Table('employees', meta, autoload_with=bind)
         
         # Обновляем __table__ у модели Employee
+        from src.infrastructure.db.models import employee
         employee.Employee.__table__ = employees_table
         
         db.close()
@@ -424,5 +335,98 @@ def _refresh_schema_cache():
         import logging
         logging.getLogger(__name__).warning(f"Schema refresh failed (non-critical): {e}")
 
-_refresh_schema_cache()
+
+def register_routers():
+    """Регистрирует все API роутеры"""
+    
+    from src.presentation.http.routers.assets import router as assets_router
+    from src.presentation.http.routers.asset_types import router as asset_types_router
+    from src.presentation.http.routers.maintenance_events import router as maintenance_events_router
+    from src.presentation.http.routers.placements import router as placements_router
+    from src.presentation.http.routers.employees import router as employees_router
+    from src.presentation.http.routers.placement_assignments import router as placement_assignments_router
+    from src.presentation.http.routers.asset_documents import router as asset_documents_router
+    from src.presentation.http.routers.inventory_checks import router as inventory_checks_router
+    from src.presentation.http.routers.marking import router as marking_router
+    from src.presentation.http.routers.password_reset import public_router as password_reset_public_router
+    from src.presentation.http.routers.password_reset import admin_router as password_reset_admin_router
+    from src.presentation.http.routers.notifications import router as notifications_router
+    from src.presentation.http.routers.notification_settings import router as notification_settings_router
+    from src.presentation.http.routers.system_settings import router as system_settings_router
+    from src.presentation.http.routers.audit import router as audit_router
+    from src.presentation.http.routers.data_export import router as data_export_router
+    from src.presentation.http.routers.rfid import router as rfid_router
+    from src.presentation.http.routers.rfid_keys import router as rfid_keys_router
+    from src.presentation.http.routers.rfid_1c import router as rfid_1c_router
+    from src.presentation.http.routers.handovers import router as handovers_router
+    from src.presentation.http.routers.storage_addresses import router as storage_addresses_router
+    from src.presentation.http.routers.analytics import router as analytics_router
+    from src.presentation.http.routers.disposal import router as disposal_router
+    from src.presentation.http.routers.inventory_schedule import router as inventory_schedule_router
+    from src.presentation.http.routers.reconciliation import router as reconciliation_router
+    from src.presentation.http.routers.regulatory_documents import router as regulatory_documents_router
+    from src.presentation.http.routers.transfer_acts import router as transfer_acts_router
+    from src.presentation.http.routers.asset_units import router as asset_units_router
+    from src.presentation.http.routers.asset_split import router as asset_split_router
+    from src.presentation.http.routers.norms import router as norms_router
+    from src.presentation.http.routers.email_verification import router as email_verification_router
+    from src.presentation.http.routers.admin_import import router as admin_import_router
+    from src.presentation.http.routers.assets_export import router as assets_export_router
+    from src.presentation.http.routers.assets_restore import router as assets_restore_router
+    from src.presentation.http.routers.users import router as users_router
+    from src.presentation.http.routers.auth import router as auth_router
+    from src.presentation.http.routers.repairs import router as repairs_router
+    from src.presentation.http.routers.documents import router as documents_router
+    from src.presentation.http.routers.asset_photos import router as asset_photos_router
+    from src.presentation.http.routers.reports import router as reports_router
+    from src.presentation.http.routers.admin import router as admin_router
+    from src.presentation.http.routers.inventory_import import router as inventory_import_router
+
+    app.include_router(admin_import_router, prefix="/api")
+    app.include_router(assets_router, prefix="/api")
+    app.include_router(assets_export_router)
+    app.include_router(assets_restore_router)
+    app.include_router(data_export_router)
+    app.include_router(users_router, prefix="/api")
+    app.include_router(auth_router, prefix="/api")
+    app.include_router(repairs_router, prefix="/api")
+    app.include_router(documents_router, prefix="/api")
+    app.include_router(asset_photos_router, prefix="/api")
+    app.include_router(reports_router, prefix="/api")
+    app.include_router(admin_router, prefix="/api")
+    app.include_router(asset_types_router, prefix="/api")
+    app.include_router(maintenance_events_router, prefix="/api")
+    app.include_router(placements_router, prefix="/api")
+    app.include_router(employees_router, prefix="/api")
+    app.include_router(placement_assignments_router, prefix="/api")
+    app.include_router(asset_documents_router, prefix="/api")
+    app.include_router(inventory_checks_router, prefix="/api")
+    app.include_router(marking_router, prefix="/api")
+    app.include_router(password_reset_public_router, prefix="/api")
+    app.include_router(password_reset_admin_router, prefix="/api")
+    app.include_router(notifications_router, prefix="/api")
+    app.include_router(notification_settings_router, prefix="/api")
+    app.include_router(system_settings_router, prefix="/api")
+    app.include_router(audit_router)
+    app.include_router(rfid_router)
+    app.include_router(rfid_keys_router)
+    app.include_router(rfid_1c_router)
+    app.include_router(handovers_router)
+    app.include_router(storage_addresses_router)
+    app.include_router(analytics_router)
+    app.include_router(disposal_router)
+    app.include_router(inventory_schedule_router)
+    app.include_router(reconciliation_router)
+    app.include_router(regulatory_documents_router)
+    app.include_router(transfer_acts_router, prefix="/api")
+    app.include_router(asset_units_router, prefix="/api")
+    app.include_router(asset_split_router, prefix="/api")
+    app.include_router(norms_router, prefix="/api")
+    app.include_router(email_verification_router, prefix="/api")
+    
+    # Refresh схемы ПОСЛЕ импорта моделей — чтобы SQLAlchemy увидел новые колонки
+    _refresh_schema_cache()
+
+
+# Регистрируем роутеры при импорте
 register_routers()
