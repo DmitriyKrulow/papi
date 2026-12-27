@@ -17,6 +17,9 @@ interface NormRow {
 
 interface NormSummary {
   total_assets: number;
+  total_units: number;
+  unclassified_assets: number;
+  unclassified_units: number;
   total_overdue: number;
   total_repaired: number;
   equipment_percentage: number;
@@ -238,7 +241,11 @@ const NormsPage: React.FC = () => {
           <div className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-100">
             {summary?.total_assets ?? 0}
           </div>
-          <div className="text-xs text-gray-400 dark:text-gray-500">перейти к активам →</div>
+          <div className="text-xs text-gray-400 dark:text-gray-500">
+            {summary && summary.total_units !== summary.total_assets
+              ? `${summary.total_units} единиц · перейти к активам →`
+              : 'перейти к активам →'}
+          </div>
         </button>
 
         <button
@@ -302,7 +309,10 @@ const NormsPage: React.FC = () => {
                 <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Норма положенности
                 </th>
-                <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <th
+                  className="px-2 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider"
+                  title="Единиц с учётом количества в карточке актива"
+                >
                   В базе
                 </th>
                 <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -401,6 +411,14 @@ const NormsPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {summary && summary.unclassified_assets > 0 && (
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          Не распределено по типам: <span className="font-semibold">{summary.unclassified_assets}</span>{' '}
+          активов ({summary.unclassified_units} ед.) — у них не заполнен тип или тип отключён в
+          справочнике. В таблицу положенности они не попадают.
+        </p>
+      )}
 
       <p className="text-xs text-gray-400 dark:text-gray-500">
         Норму положенности можно изменить прямо в таблице — значение сохранится автоматически.

@@ -6,7 +6,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from sqlalchemy import func, text
+from sqlalchemy import func, or_, text
 
 from src.infrastructure.db.init_db import get_db
 from src.infrastructure.db.models.asset import Asset
@@ -97,8 +97,25 @@ async def get_norms_data(
             .all()
         )
 
+        # Активы, не попавшие ни в одну строку таблицы: без типа, с пустым типом
+        # или с типом, отсутствующим в активном справочнике. Без этого итог на
+        # вкладке расходился с числом активов в системе.
+        active_codes = [at.code for at in asset_types]
+        unclassified_filter = (
+            [Asset.asset_type.is_(None), Asset.asset_type == ""]
+            if not active_codes
+            else [Asset.asset_type.is_(None), Asset.asset_type == "", ~Asset.asset_type.in_(active_codes)]
+        )
+        unclassified_rows, unclassified_units = db.query(
+            func.count(Asset.id), func.coalesce(func.sum(Asset.quantity), 0)
+        ).filter(Asset.is_active == True, or_(*unclassified_filter)).one()  # noqa: E712
+
+        # Всего активов в системе — тем же способом, что и в списке активов
+        total_records, total_units = db.query(
+            func.count(Asset.id), func.coalesce(func.sum(Asset.quantity), 0)
+        ).filter(Asset.is_active == True).one()  # noqa: E712
+
         norms_list = []
-        total_assets = 0
         total_overdue = 0
         total_repaired = 0
         types_with_norm = 0
@@ -116,7 +133,6 @@ async def get_norms_data(
             else:
                 percentage = 0.0
 
-            total_assets += actual_count
             total_overdue += overdue_count
             total_repaired += repaired_count
             if norm_value > 0:
@@ -145,7 +161,13 @@ async def get_norms_data(
         return {
             "norms": norms_list,
             "summary": {
-                "total_assets": total_assets,
+                # Число записей активов — как на странице активов и в аналитике
+                "total_assets": int(total_records or 0),
+                # То же в единицах (с учётом quantity > 1)
+                "total_units": int(total_units or 0),
+                # Из них не привязано ни к одному активному типу
+                "unclassified_assets": int(unclassified_rows or 0),
+                "unclassified_units": int(unclassified_units or 0),
                 "total_overdue": total_overdue,
                 "total_repaired": total_repaired,
                 "equipment_percentage": equipment_percentage,

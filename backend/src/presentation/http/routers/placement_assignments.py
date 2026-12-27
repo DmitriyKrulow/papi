@@ -9,7 +9,10 @@ from src.infrastructure.db.models.asset import Asset
 from src.infrastructure.db.models.department import Department, Room
 from src.infrastructure.db.models.employee import Employee
 from src.infrastructure.db.models.user import User
-from src.presentation.http.dependencies.auth import get_current_admin
+from src.presentation.http.dependencies.auth import (
+    get_current_admin,
+    get_current_admin_or_responsible,
+)
 
 router = APIRouter(prefix="/admin/placement-assignments", tags=["placement-assignments"])
 
@@ -56,7 +59,7 @@ def assignment_to_dict(asset, dept_name: str = "", emp_name: str = "", location:
 async def get_available_departments(
     search: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: Any = Depends(get_current_admin),
+    current_user: Any = Depends(get_current_admin_or_responsible),
 ):
     query = db.query(Department).filter(Department.is_active == True)
     
@@ -86,7 +89,7 @@ async def get_available_departments(
 async def get_responsible_persons(
     search: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: Any = Depends(get_current_admin),
+    current_user: Any = Depends(get_current_admin_or_responsible),
 ):
     query = db.query(User).filter(
         User.is_active == True,
@@ -119,7 +122,7 @@ async def get_available_employees(
     search: Optional[str] = None,
     department_id: Optional[int] = None,
     db: Session = Depends(get_db),
-    current_user: Any = Depends(get_current_admin),
+    current_user: Any = Depends(get_current_admin_or_responsible),
 ):
     query = db.query(Employee).options(
         joinedload(Employee.department),
@@ -168,7 +171,7 @@ async def get_available_rooms(
     search: Optional[str] = None,
     department_id: Optional[int] = None,
     db: Session = Depends(get_db),
-    current_user: Any = Depends(get_current_admin),
+    current_user: Any = Depends(get_current_admin_or_responsible),
 ):
     query = db.query(Room).options(
         joinedload(Room.department)

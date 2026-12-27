@@ -62,6 +62,19 @@ def get_current_admin(db: Session = Depends(get_db), token: str = Depends(oauth2
     return user
 
 
+def get_current_admin_or_responsible(
+    db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)
+) -> User:
+    """
+    Доступ для администратора или ответственного.
+    Используется для справочников, которые нужны странице активов обеим ролям.
+    """
+    user = get_current_user(db, token)
+    if user.role not in ("admin", "responsible"):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user
+
+
 def get_current_user_email_verified(db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)) -> User:
     """
     Зависимость для проверки авторизованного пользователя с подтверждённым email.
