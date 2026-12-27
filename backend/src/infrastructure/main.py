@@ -217,6 +217,16 @@ def startup_event():
         logger.warning(f"Schema refresh failed (non-critical): {e}")
         print(f"  [1.5/5] WARNING: {e}", flush=True)
     
+    # 2.5. Регистрируем роутеры — ПОСЛЕ миграций и refresh схемы
+    try:
+        print("  [1.7/5] Registering routers...", flush=True)
+        register_routers()
+        logger.info("Routers registered")
+        print("  [1.7/5] OK", flush=True)
+    except Exception as e:
+        logger.error(f"Router registration failed: {e}", exc_info=True)
+        print(f"  [1.7/5] FAILED: {e}", flush=True)
+    
     # 3. Инициализируем таблицы и админа
     try:
         print("  [2/5] init_db...", flush=True)
@@ -451,5 +461,5 @@ def register_routers():
     app.include_router(email_verification_router, prefix="/api")
 
 
-# Регистрируем роутеры при импорте
-register_routers()
+# НЕ регистрируем роутеры при импорте — делаем это в startup_event()
+# после применения миграций, чтобы SQLAlchemy увидел актуальную схему
