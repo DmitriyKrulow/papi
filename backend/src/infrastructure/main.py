@@ -399,23 +399,30 @@ async def log_request(request: Request, call_next):
     return response
 
 
-register_routers()
-
-# Сброс кэша схемы SQLAlchemy после миграций — чтобы новые колонки подхватились
+# Сброс кэша схемы SQLAlchemy ДО регистрации роутеров — чтобы новые колонки подхватились
 def _refresh_schema_cache():
     """Принудительно перечитываем схему таблиц из БД после миграций."""
     try:
-        from sqlalchemy import inspect
+        from sqlalchemy import inspect, MetaData, Table
         from src.infrastructure.db.session import SessionLocal
-        from src.infrastructure.db.models import Base
+        from src.infrastructure.db.models import employee
         db = SessionLocal()
         bind = db.get_bind()
+        
+        # Создаём новую метадату и отражаем таблицу employees заново
+        meta = MetaData()
         inspector = inspect(bind)
-        # Force re-inspect all tables to pick up new columns
-        for table_name in Base.metadata.tables.keys():
-            inspector.reflecttable(bind, None, include_columns=Base.metadata.tables[table_name].columns.keys())
+        
+        # Отражаем таблицу employees с актуальной схемой
+        employees_table = Table('employees', meta, autoload_with=bind)
+        
+        # Обновляем __table__ у модели Employee
+        employee.Employee.__table__ = employees_table
+        
         db.close()
-    except Exception:
-        pass  # Не блокируем старт при ошибке
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning(f"Schema refresh failed (non-critical): {e}")
 
 _refresh_schema_cache()
+register_routers()
