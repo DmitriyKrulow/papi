@@ -127,11 +127,9 @@ async def get_available_employees(
     query = db.query(Employee).options(
         joinedload(Employee.department),
         joinedload(Employee.room),
-    ).outerjoin(
-        User, Employee.user_id == User.id
+        joinedload(Employee.user),
     ).filter(
-        Employee.is_active == True,
-        (User.role.in_(["admin", "responsible"])) | (User.id.is_(None))
+        Employee.is_active == True
     )
 
     if department_id:

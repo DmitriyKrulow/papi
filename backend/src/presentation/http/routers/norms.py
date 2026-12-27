@@ -14,7 +14,7 @@ from src.infrastructure.db.models.asset_type_config import AssetTypeConfig
 from src.infrastructure.db.models.repair_request import RepairRequest, RepairStatus
 from src.infrastructure.db.models.norm import Norm
 from src.infrastructure.db.models.user import User
-from src.presentation.http.dependencies.auth import get_current_user, get_current_admin
+from src.presentation.http.dependencies.auth import get_current_admin
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +37,7 @@ class NormUpdate(BaseModel):
 @router.get("/")
 async def get_norms_data(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_admin),
 ):
     """
     Данные о положенности по типам активов.
@@ -45,6 +45,10 @@ async def get_norms_data(
     Возвращает список типов с нормой, фактом, расхождением, процентом отклонения,
     количеством выработавших срок эксплуатации и количеством побывавших в ремонте,
     а также сводную статистику по всем типам.
+
+    Доступ только администратору: цифры считаются по всей базе, без области
+    видимости активов, поэтому не-админу они были бы завышены. Страница
+    «Положенность» на фронте тоже закрыта AdminRoute.
     """
     try:
         asset_types = (
