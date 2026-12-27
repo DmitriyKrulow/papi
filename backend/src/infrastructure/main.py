@@ -207,7 +207,17 @@ def startup_event():
         logger.error(f"Migrations failed: {e}", exc_info=True)
         print(f"  [1/5] FAILED: {e}", flush=True)
     
-    # 2. Инициализируем таблицы и админа
+    # 2. Обновляем схему SQLAlchemy ПОСЛЕ миграций — чтобы модели видели новые колонки
+    try:
+        print("  [1.5/5] Refreshing SQLAlchemy schema cache...", flush=True)
+        _refresh_schema_cache()
+        logger.info("Schema cache refreshed")
+        print("  [1.5/5] OK", flush=True)
+    except Exception as e:
+        logger.warning(f"Schema refresh failed (non-critical): {e}")
+        print(f"  [1.5/5] WARNING: {e}", flush=True)
+    
+    # 3. Инициализируем таблицы и админа
     try:
         print("  [2/5] init_db...", flush=True)
         init_db()
@@ -312,25 +322,31 @@ async def log_request(request: Request, call_next):
 
 
 def _refresh_schema_cache():
-    """Принудительно перечитываем схему таблиц из БД после миграций."""
+    """Принудительно перечитываем ВСЕ таблицы из БД после миграций.
+    
+    SQLAlchemy кэширует схему при первом импорте модели.
+    После миграций нужно обновить __table__ у всех моделей.
+    """
     try:
-        from sqlalchemy import inspect, MetaData, Table
+        from sqlalchemy import MetaData, Table
         from src.infrastructure.db.session import SessionLocal
+        from src.infrastructure.db.models import Base
+        
         db = SessionLocal()
         bind = db.get_bind()
         
-        # Создаём новую метадату и отражаем таблицу employees заново
+        # Отражаем ВСЕ таблицы из БД
         meta = MetaData()
-        inspector = inspect(bind)
+        meta.reflect(bind=bind)
         
-        # Отражаем таблицу employees с актуальной схемой
-        employees_table = Table('employees', meta, autoload_with=bind)
-        
-        # Обновляем __table__ у модели Employee
-        from src.infrastructure.db.models import employee
-        employee.Employee.__table__ = employees_table
+        # Обновляем __table__ у каждой модели
+        for model_class in Base.__subclasses__():
+            tablename = getattr(model_class, '__tablename__', None)
+            if tablename and tablename in meta.tables:
+                model_class.__table__ = meta.tables[tablename]
         
         db.close()
+        print(f"  [schema] Refreshed schema for all models", flush=True)
     except Exception as e:
         import logging
         logging.getLogger(__name__).warning(f"Schema refresh failed (non-critical): {e}")
@@ -423,9 +439,6 @@ def register_routers():
     app.include_router(asset_split_router, prefix="/api")
     app.include_router(norms_router, prefix="/api")
     app.include_router(email_verification_router, prefix="/api")
-    
-    # Refresh схемы ПОСЛЕ импорта моделей — чтобы SQLAlchemy увидел новые колонки
-    _refresh_schema_cache()
 
 
 # Регистрируем роутеры при импорте
